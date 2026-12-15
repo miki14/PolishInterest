@@ -9,6 +9,8 @@ namespace PolishInterest
     /// historii stóp referencyjnych NBP. Domyślnie stopy pochodzą z archiwum zaszytego w bibliotece
     /// (<see cref="EmbeddedRateProvider"/>, bez internetu); gdy <see cref="InterestCalculationInput.UseOnlineRates"/> jest
     /// ustawione, pobierane są z NBP (<see cref="NbpRateProvider"/>). Reguły liczenia opisuje <see cref="StatutoryInterestMath"/>.
+    /// Termin płatności wypadający w dzień wolny jest przesuwany na następny dzień roboczy, chyba że wyłączy to
+    /// <see cref="InterestCalculationInput.ShiftDeadlineForHolidays"/>.
     /// </summary>
     /// <remarks>
     /// Pamięć podręczna pobranych z NBP stóp należy do instancji kalkulatora, więc kalkulator warto utworzyć raz
@@ -38,14 +40,19 @@ namespace PolishInterest
             if (input == null)
                 throw new ArgumentNullException(nameof(input));
 
-            // Wpłata w terminie (najczęstszy przypadek) nie wymaga stóp, więc nie odpytujemy o nie źródła.
-            if (input.DateStart.Date >= input.DateEnd.Date)
+            // Termin w dzień wolny przesuwamy na następny dzień roboczy (na zmiennej lokalnej, wejścia nie zmieniamy).
+            DateTime deadline = input.DateStart.Date;
+            if (input.ShiftDeadlineForHolidays)
+                deadline = PolishHolidays.ShiftToNextBusinessDay(deadline);
+
+            // Wpłata w terminie (najczęstszy przypadek; również w terminie przesuniętym) nie wymaga stóp, więc nie odpytujemy o nie źródła.
+            if (deadline >= input.DateEnd.Date)
                 return 0;
 
             IInterestRateProvider provider = input.UseOnlineRates ? _onlineRates : _embeddedRates;
             IReadOnlyList<InterestRatePeriod> rates = await provider.GetRatesAsync().ConfigureAwait(false);
 
-            return StatutoryInterestMath.Calculate(input.Amount, input.DateStart, input.DateEnd, rates);
+            return StatutoryInterestMath.Calculate(input.Amount, deadline, input.DateEnd, rates);
         }
     }
 }

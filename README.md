@@ -13,6 +13,7 @@ var input = new InterestCalculationInput
     Amount = 1000m,                        // kwota, od której liczymy odsetki
     DateStart = new DateTime(2024, 1, 10), // termin płatności (odsetki od dnia następnego)
     DateEnd = new DateTime(2024, 2, 9),    // dzień wpłaty (odsetki włącznie z tym dniem)
+    ShiftDeadlineForHolidays = true,       // domyślnie: termin w dzień wolny przesuwamy na następny dzień roboczy
     UseOnlineRates = false                 // domyślnie: stopy zaszyte w bibliotece, bez internetu
 };
 
@@ -26,10 +27,11 @@ Wynik to kwota odsetek zaokrąglona do groszy. Godziny w datach są ignorowane (
 `CalculateInterestAsync` robi kolejno:
 
 1. Sprawdza, że `input` nie jest `null` (inaczej `ArgumentNullException`).
-2. Jeśli termin płatności nie jest wcześniejszy niż dzień wpłaty (wpłata w terminie), zwraca `0` i w ogóle nie odpytuje źródła stóp.
-3. Wybiera dostawcę stóp: `EmbeddedRateProvider` (stopy zaszyte), a gdy `UseOnlineRates = true`, `NbpRateProvider` (stopy z NBP).
-4. Pobiera od dostawcy całą historię stóp (`IInterestRateProvider.GetRatesAsync`).
-5. Przekazuje kwotę, daty i stopy do `StatutoryInterestMath.Calculate`, czyli czystej arytmetyki odsetek (bez bazy i bez zależności). Dzieli ona okres na odcinki w dniach zmiany stopy i na granicy lat, liczy odsetki z podziałem na 365 lub 366 dni, zaokrągla osobno każdy okres o stałej stopie i sumuje (szczegóły w sekcji "Zasady obliczeń").
+2. Jeśli `ShiftDeadlineForHolidays = true` (domyślnie), a termin płatności wypada w dzień wolny od pracy, przesuwa go na następny dzień roboczy (na kopii; `input` nie jest zmieniany).
+3. Jeśli termin płatności (po ewentualnym przesunięciu) nie jest wcześniejszy niż dzień wpłaty (wpłata w terminie), zwraca `0` i w ogóle nie odpytuje źródła stóp.
+4. Wybiera dostawcę stóp: `EmbeddedRateProvider` (stopy zaszyte), a gdy `UseOnlineRates = true`, `NbpRateProvider` (stopy z NBP).
+5. Pobiera od dostawcy całą historię stóp (`IInterestRateProvider.GetRatesAsync`).
+6. Przekazuje kwotę, daty i stopy do `StatutoryInterestMath.Calculate`, czyli czystej arytmetyki odsetek (bez bazy i bez zależności). Dzieli ona okres na odcinki w dniach zmiany stopy i na granicy lat, liczy odsetki z podziałem na 365 lub 366 dni, zaokrągla osobno każdy okres o stałej stopie i sumuje (szczegóły w sekcji "Zasady obliczeń").
 
 `StatutoryInterestMath.Calculate(amount, dateStart, dateEnd, rates)` jest publiczna, więc można jej użyć bezpośrednio, jeśli stopy masz już w pamięci.
 
@@ -52,10 +54,25 @@ Wynik to kwota odsetek zaokrąglona do groszy. Godziny w datach są ignorowane (
 - Odsetki ustawowe za opóźnienie (art. 481 KC): stopa referencyjna NBP + 5,5 p.p.; liczymy okresy od 1 stycznia 2016 r. (wcześniej stawkę ustalała Rada Ministrów rozporządzeniami, więc wcześniejszych okresów biblioteka nie liczy)
 - Rok liczony jako 365 dni lub 366 jeśli rok jest przestępny
 - Dni liczymy od pierwszego dnia po terminie zapłaty do dnia zapłaty włącznie
-- Przesuwamy termin płatności jeśli wypada w święto (jeszcze niezaimplementowane)
+- Termin płatności, który wypada w dzień wolny od pracy, przesuwamy na następny dzień roboczy (art. 115 KC), chyba że wyłączono `ShiftDeadlineForHolidays`; szczegóły w sekcji "Przesuwanie terminu płatności"
 - Zaokrąglenie do groszy osobno dla każdego okresu o stałej stopie (połówki w górę), a dopiero potem sumowanie
 
 Biblioteka nie zawiera jeszcze odrębnych zasad dla zaległości podatkowych.
+
+## Przesuwanie terminu płatności
+
+Zgodnie z art. 115 KC, jeśli koniec terminu przypada na dzień ustawowo wolny od pracy, termin upływa następnego dnia, który nie jest dniem wolnym. Odsetki liczymy wtedy od dnia następnego po przesuniętym terminie, a wpłata w przesuniętym terminie jest wpłatą w terminie (odsetki `0`).
+
+Za dzień wolny uznajemy (klasa `PolishHolidays`, liczona w kodzie, bez internetu i bez zależności):
+
+- niedziele oraz soboty od 1 stycznia 2017 r. (w 2016 r. sobota jeszcze terminu nie przesuwała),
+- święta stałe: 1.01, 6.01 (od 2011 r.), 1.05, 3.05, 15.08, 1.11, 11.11, 24.12 (od 2025 r.), 25.12, 26.12,
+- święta ruchome: niedziela i poniedziałek wielkanocny, Zielone Świątki (niedziela), Boże Ciało.
+
+Gdy dni wolne następują po sobie, termin przesuwa się za cały ciąg, np. termin 24.12.2025 daje poniedziałek 29.12.2025.
+
+Przesuwanie jest domyślnie włączone. Żeby liczyć odsetki od terminu podanego dosłownie, ustaw `InterestCalculationInput.ShiftDeadlineForHolidays = false`.
+`PolishHolidays` jest publiczna, więc można jej użyć osobno: `IsPublicHoliday`, `IsNonBusinessDay`, `ShiftToNextBusinessDay`, `GetEasterSunday`.
 
 ## Stopy procentowe NBP
 
@@ -71,8 +88,9 @@ Pobrane stopy są trzymane w pamięci przez godzinę (pamięć należy do instan
 ## Struktura biblioteki
 
 - `IInterestCalculator` / `LocalInterestCalculator` - punkt wejścia, liczenie odsetek dla jednej kwoty i okresu.
-- `InterestCalculationInput` - dane wejściowe (kwota, daty, `UseOnlineRates`).
+- `InterestCalculationInput` - dane wejściowe (kwota, daty, `UseOnlineRates`, `ShiftDeadlineForHolidays`).
 - `StatutoryInterestMath` - arytmetyka odsetek ustawowych za opóźnienie.
+- `PolishHolidays` - polskie dni wolne od pracy i przesuwanie terminu na następny dzień roboczy.
 - `IInterestRateProvider` - źródło historii stóp; implementacje: `EmbeddedRateProvider` (zaszyte archiwum) i `NbpRateProvider` (NBP, z pamięcią podręczną).
 - `InterestRatePeriod` - stopa referencyjna obowiązująca od danego dnia.
 - `IReferenceRateSource`, `NbpReferenceRateSource`, `NbpReferenceRateXmlParser` - pobieranie i parsowanie plików NBP.

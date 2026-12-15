@@ -32,13 +32,16 @@ namespace PolishInterest.Tests
             }
         }
 
+        // Termin 10.01.2021 to niedziela. Testy poniżej, które sprawdzają samą arytmetykę i wybór źródła stóp, liczą bez przesunięcia
+        // terminu (ShiftDeadlineForHolidays = false), żeby kwoty zostały takie same jak przy liczeniu od terminu podanego dosłownie.
+
         [Fact]
         public async Task CalculateInterestAsync_UsesRatesFromProvider()
         {
             // 1000 × 5,6% × 30 / 365 = 4,60
             var provider = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 0.1m));
             var calculator = new LocalInterestCalculator(provider);
-            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9) };
+            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9), ShiftDeadlineForHolidays = false };
 
             var result = await calculator.CalculateInterestAsync(input);
 
@@ -63,7 +66,7 @@ namespace PolishInterest.Tests
         {
             var provider = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 20), 0.1m));
             var calculator = new LocalInterestCalculator(provider);
-            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9) };
+            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9), ShiftDeadlineForHolidays = false };
 
             await Assert.ThrowsAsync<BusinessException>(() => calculator.CalculateInterestAsync(input));
         }
@@ -81,7 +84,7 @@ namespace PolishInterest.Tests
             var embedded = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 0.1m));
             var online = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 4.5m));
             var calculator = new LocalInterestCalculator(embedded, online);
-            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9) };
+            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9), ShiftDeadlineForHolidays = false };
 
             var result = await calculator.CalculateInterestAsync(input);
 
@@ -96,7 +99,7 @@ namespace PolishInterest.Tests
             var embedded = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 0.1m));
             var online = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 4.5m));
             var calculator = new LocalInterestCalculator(embedded, online);
-            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9), UseOnlineRates = true };
+            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9), UseOnlineRates = true, ShiftDeadlineForHolidays = false };
 
             var result = await calculator.CalculateInterestAsync(input);
 
@@ -111,7 +114,7 @@ namespace PolishInterest.Tests
             var embedded = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 0.1m));
             var online = FakeRateProvider.Failing(new InvalidOperationException("NBP niedostępne"));
             var calculator = new LocalInterestCalculator(embedded, online);
-            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9), UseOnlineRates = true };
+            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9), UseOnlineRates = true, ShiftDeadlineForHolidays = false };
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => calculator.CalculateInterestAsync(input));
 
@@ -123,7 +126,7 @@ namespace PolishInterest.Tests
         {
             var provider = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 0.1m));
             var calculator = new LocalInterestCalculator(provider);
-            var offline = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9) };
+            var offline = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9), ShiftDeadlineForHolidays = false };
             var online = offline.Clone();
             online.UseOnlineRates = true;
 
@@ -134,7 +137,7 @@ namespace PolishInterest.Tests
         [Fact]
         public async Task CalculateInterestAsync_DefaultConstructor_UsesEmbeddedRatesWithoutNetwork()
         {
-            // 1000 × 7% × 30 / 366 = 5,74 (stopa referencyjna 1,5% w styczniu 2016)
+            // 1000 × 7% × 30 / 366 = 5,74 (stopa referencyjna 1,5% w styczniu 2016); termin 31.12.2015 to czwartek, więc nic się nie przesuwa.
             var calculator = new LocalInterestCalculator();
             var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2015, 12, 31), DateEnd = new DateTime(2016, 1, 30) };
 
@@ -155,9 +158,104 @@ namespace PolishInterest.Tests
         {
             var provider = FakeRateProvider.Failing(new InvalidOperationException("baza niedostępna"));
             var calculator = new LocalInterestCalculator(provider);
-            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9) };
+            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9), ShiftDeadlineForHolidays = false };
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => calculator.CalculateInterestAsync(input));
+        }
+
+        // Przesuwanie terminu płatności, gdy wypada w dzień wolny.
+
+        [Fact]
+        public void ShiftDeadlineForHolidays_IsTrueByDefault()
+        {
+            Assert.True(new InterestCalculationInput().ShiftDeadlineForHolidays);
+        }
+
+        [Fact]
+        public void Clone_CopiesShiftDeadlineForHolidays()
+        {
+            var input = new InterestCalculationInput { ShiftDeadlineForHolidays = false };
+
+            Assert.False(input.Clone().ShiftDeadlineForHolidays);
+        }
+
+        [Fact]
+        public async Task CalculateInterestAsync_ShiftEnabled_CountsFromNextBusinessDayAfterDeadline()
+        {
+            // Termin w niedzielę 10.01.2021 przesuwa się na poniedziałek 11.01; odsetki za 12.01-9.02 (29 dni):
+            // 1000 × 5,6% × 29 / 365 = 4,449... -> 4,45 (bez przesunięcia byłoby 4,60 za 30 dni).
+            var provider = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 0.1m));
+            var calculator = new LocalInterestCalculator(provider);
+            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9), ShiftDeadlineForHolidays = true };
+
+            var result = await calculator.CalculateInterestAsync(input);
+
+            Assert.Equal(4.45m, result);
+        }
+
+        [Fact]
+        public async Task CalculateInterestAsync_ShiftEnabledByDefault()
+        {
+            var provider = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 0.1m));
+            var calculator = new LocalInterestCalculator(provider);
+            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9) };
+
+            var result = await calculator.CalculateInterestAsync(input);
+
+            Assert.Equal(4.45m, result);
+        }
+
+        [Fact]
+        public async Task CalculateInterestAsync_ShiftEnabled_PaymentOnShiftedDeadline_ReturnsZeroWithoutReadingRates()
+        {
+            // Termin w niedzielę 10.01.2021 upływa w poniedziałek 11.01, więc wpłata 11.01 jest w terminie.
+            var provider = FakeRateProvider.Failing(new InvalidOperationException("Dostawca stóp nie powinien być wywołany."));
+            var calculator = new LocalInterestCalculator(provider);
+            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 1, 11), ShiftDeadlineForHolidays = true };
+
+            var result = await calculator.CalculateInterestAsync(input);
+
+            Assert.Equal(0m, result);
+            Assert.Equal(0, provider.CallCount);
+        }
+
+        [Fact]
+        public async Task CalculateInterestAsync_ShiftDisabled_PaymentOnDayAfterDeadline_CountsOneDay()
+        {
+            // Bez przesunięcia ten sam przypadek (termin 10.01, wpłata 11.01) daje odsetki za jeden dzień: 1000 × 5,6% / 365 = 0,153... -> 0,15.
+            var provider = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 0.1m));
+            var calculator = new LocalInterestCalculator(provider);
+            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 1, 11), ShiftDeadlineForHolidays = false };
+
+            var result = await calculator.CalculateInterestAsync(input);
+
+            Assert.Equal(0.15m, result);
+        }
+
+        [Fact]
+        public async Task CalculateInterestAsync_ShiftEnabled_DoesNotModifyInput()
+        {
+            var provider = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 0.1m));
+            var calculator = new LocalInterestCalculator(provider);
+            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9) };
+
+            await calculator.CalculateInterestAsync(input);
+
+            Assert.Equal(new DateTime(2021, 1, 10), input.DateStart);
+        }
+
+        [Fact]
+        public async Task CalculateInterestAsync_ShiftEnabled_DeadlineOnBusinessDay_IsNotShifted()
+        {
+            // 11.01.2021 to poniedziałek, więc wynik jest taki sam z przesunięciem i bez: 1000 × 5,6% × 29 / 365 = 4,45.
+            var provider = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 0.1m));
+            var calculator = new LocalInterestCalculator(provider);
+            var shifted = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 11), DateEnd = new DateTime(2021, 2, 9), ShiftDeadlineForHolidays = true };
+            var literal = shifted.Clone();
+            literal.ShiftDeadlineForHolidays = false;
+
+            Assert.Equal(4.45m, await calculator.CalculateInterestAsync(shifted));
+            Assert.Equal(4.45m, await calculator.CalculateInterestAsync(literal));
         }
     }
 }
