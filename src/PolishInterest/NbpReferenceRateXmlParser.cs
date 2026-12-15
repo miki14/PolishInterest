@@ -1,0 +1,94 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Xml;
+using System.Xml.Linq;
+
+namespace PolishInterest
+{
+    /// <summary>
+    /// Czyta pliki XML z podstawowymi stopami procentowymi NBP (static.nbp.pl/dane/stopy):
+    /// archiwum z całą historią (<c>stopy_procentowe_archiwum.xml</c>) i plik z bieżącymi stopami (<c>stopy_procentowe.xml</c>).
+    /// Parser jest ścisły: brak stopy referencyjnej, zła data albo zły format liczby to <see cref="FormatException"/>,
+    /// a nie pominięty wpis - lepiej zgłosić problem niż cicho zgubić stopę.
+    /// </summary>
+    public static class NbpReferenceRateXmlParser
+    {
+        private const string ReferenceRateId = "ref";
+
+        /// <summary>Wszystkie stopy referencyjne z archiwum, posortowane rosnąco po dacie.</summary>
+        public static IReadOnlyList<ReferenceRateEntry> ParseArchive(string xml)
+        {
+            XElement root = LoadRoot(xml, "stopy_procentowe_archiwum");
+            var entries = new List<ReferenceRateEntry>();
+
+            foreach (XElement group in root.Elements("pozycje"))
+            {
+                DateTime validFrom = ParseDate(RequiredAttribute(group, "obowiazuje_od"));
+
+                XElement reference = group.Elements("pozycja").SingleOrDefault(x => (string?)x.Attribute("id") == ReferenceRateId)
+                    ?? throw new FormatException(
+                        $"W archiwum NBP brak stopy referencyjnej dla pozycji obowiązującej od {RequiredAttribute(group, "obowiazuje_od")}.");
+
+                entries.Add(new ReferenceRateEntry(validFrom, ParsePercent(RequiredAttribute(reference, "oprocentowanie"))));
+            }
+
+            return entries.OrderBy(x => x.ValidFrom).ToList();
+        }
+
+        /// <summary>Bieżąca stopa referencyjna z pliku z aktualnymi stopami.</summary>
+        public static ReferenceRateEntry ParseCurrent(string xml)
+        {
+            XElement root = LoadRoot(xml, "stopy_procentowe");
+
+            XElement reference = root.Descendants("pozycja").SingleOrDefault(x => (string?)x.Attribute("id") == ReferenceRateId)
+                ?? throw new FormatException("W pliku z bieżącymi stopami NBP brak stopy referencyjnej.");
+
+            return new ReferenceRateEntry(
+                ParseDate(RequiredAttribute(reference, "obowiazuje_od")),
+                ParsePercent(RequiredAttribute(reference, "oprocentowanie")));
+        }
+
+        private static XElement LoadRoot(string xml, string expectedRootName)
+        {
+            // Pliki NBP zaczynają się od znacznika BOM; DTD wyłączamy (nie ma po co go przetwarzać).
+            var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
+
+            using var stringReader = new StringReader(xml.TrimStart('\uFEFF'));
+            using var reader = XmlReader.Create(stringReader, settings);
+
+            XElement root = XDocument.Load(reader).Root
+                ?? throw new FormatException("Plik NBP nie ma elementu głównego.");
+
+            if (root.Name.LocalName != expectedRootName)
+                throw new FormatException($"Nieoczekiwany element główny pliku NBP: {root.Name.LocalName} (oczekiwano {expectedRootName}).");
+
+            return root;
+        }
+
+        private static string RequiredAttribute(XElement element, string name)
+        {
+            return (string?)element.Attribute(name)
+                ?? throw new FormatException($"Brak atrybutu {name} w elemencie {element.Name.LocalName}.");
+        }
+
+        private static DateTime ParseDate(string text)
+        {
+            if (!DateTime.TryParseExact(text.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date))
+                throw new FormatException($"Nieprawidłowa data w pliku NBP: {text}.");
+
+            return date;
+        }
+
+        private static decimal ParsePercent(string text)
+        {
+            // NBP zapisuje liczby z przecinkiem dziesiętnym, np. "3,75".
+            if (!decimal.TryParse(text.Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal value))
+                throw new FormatException($"Nieprawidłowa wartość stopy w pliku NBP: {text}.");
+
+            return value;
+        }
+    }
+}

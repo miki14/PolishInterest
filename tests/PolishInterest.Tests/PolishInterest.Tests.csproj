@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- net48 sprawdza wydanie dla .NET Framework, net11.0 wydanie dla nowego .NET -->
-    <TargetFrameworks>net48;net11.0</TargetFrameworks>
+    <!-- Biblioteka jest tylko w wersji netstandard2.0, więc testujemy ją na jednym, nowym środowisku uruchomieniowym -->
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 

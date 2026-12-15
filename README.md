@@ -7,16 +7,16 @@ OPISAĆ
 
 ## Zasady obliczeń
 
-- Rok liczony jako 365 dni lu8b 366 jeśli rok jest przestępny
+- Rok liczony jako 365 dni lub 366 jeśli rok jest przestępny
 - Dni liczymy od pierwszego dnia po terminie zapłaty do dnia zapłaty włącznie
 - Przesuwamy termin płatności jeśli wypada w święto
-- Zaokrąglenie do groszy dopiero na sumie
+- Zaokrąglenie do groszy osobno dla każdego okresu o stałej stopie (połówki w górę), a dopiero potem sumowanie
 
 Biblioteka nie zawiera jeszcze tabel stawek ani odrębnych zasad dla zaległości podatkowych.
 
 ## Platformy
 
-`netstandard2.0`, `net462`, `net8.0`, `net10.0` (z tego ostatniego korzysta też .NET 11).
+`netstandard2.0` (m.in. .NET Framework 4.6.1 i nowszy, .NET Core 2.0 i nowszy, .NET 5 i nowsze, w tym .NET 11). Biblioteka jest wydawana tylko w jednej wersji.
 
 ## Budowanie
 
