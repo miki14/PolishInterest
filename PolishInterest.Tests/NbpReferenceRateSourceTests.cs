@@ -63,7 +63,7 @@ namespace PolishInterest.Tests
                 ? Ok(Archive)
                 : Ok(Current("2026-03-05", "3,75")));
 
-            var result = await CreateSource(handler).GetRatesAsync(CancellationToken.None);
+            var result = await CreateSource(handler).GetRatesAsync(TestContext.Current.CancellationToken);
 
             Assert.Equal(2, handler.RequestedUrls.Count);
             Assert.Contains(NbpReferenceRateSource.ArchiveUrl, handler.RequestedUrls);
@@ -78,7 +78,7 @@ namespace PolishInterest.Tests
                 ? Ok(Archive)
                 : Ok(Current("2025-12-04", "4,00")));
 
-            var result = await CreateSource(handler).GetRatesAsync(CancellationToken.None);
+            var result = await CreateSource(handler).GetRatesAsync(TestContext.Current.CancellationToken);
 
             Assert.Equal(2, result.Count);
         }
@@ -88,7 +88,7 @@ namespace PolishInterest.Tests
         {
             var handler = new FakeHandler(_ => new HttpResponseMessage(HttpStatusCode.Forbidden));
 
-            await Assert.ThrowsAsync<HttpRequestException>(() => CreateSource(handler).GetRatesAsync(CancellationToken.None));
+            await Assert.ThrowsAsync<HttpRequestException>(() => CreateSource(handler).GetRatesAsync(TestContext.Current.CancellationToken));
         }
 
         [Fact]
@@ -96,7 +96,7 @@ namespace PolishInterest.Tests
         {
             var handler = new FakeHandler(_ => Ok("<html><body>Please enable JavaScript</body></html>"));
 
-            await Assert.ThrowsAsync<FormatException>(() => CreateSource(handler).GetRatesAsync(CancellationToken.None));
+            await Assert.ThrowsAsync<FormatException>(() => CreateSource(handler).GetRatesAsync(TestContext.Current.CancellationToken));
         }
 
         [Fact]
@@ -107,7 +107,7 @@ namespace PolishInterest.Tests
                 : Ok(Current("2025-12-04", "3,75")));
 
             var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-                () => CreateSource(handler).GetRatesAsync(CancellationToken.None));
+                () => CreateSource(handler).GetRatesAsync(TestContext.Current.CancellationToken));
 
             Assert.Contains("2025-12-04", exception.Message);
         }
