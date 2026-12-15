@@ -13,7 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\PolishInterest\PolishInterest.csproj" />
+    <ProjectReference Include="..\PolishInterest\PolishInterest.csproj" />
   </ItemGroup>
 
 </Project>

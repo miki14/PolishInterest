@@ -1,8 +1,4 @@
 <Solution>
-  <Folder Name="/src/">
-    <Project Path="src/PolishInterest/PolishInterest.csproj" />
-  </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/PolishInterest.Tests/PolishInterest.Tests.csproj" />
-  </Folder>
+  <Project Path="PolishInterest/PolishInterest.csproj" />
+  <Project Path="PolishInterest.Tests/PolishInterest.Tests.csproj" />
 </Solution>

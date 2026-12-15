@@ -24,5 +24,5 @@ Wymagany .NET 11 SDK.
 
 ```
 dotnet test
-dotnet pack src/PolishInterest -c Release -o artifacts
+dotnet pack PolishInterest -c Release -o artifacts
 ```
