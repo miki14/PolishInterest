@@ -8,10 +8,8 @@ Uwaga: Nie umieszczać w kodzie odwołań do punktów z tego pliku, ponieważ za
 
 ## Lista zmian
 
-- [x] **1. Przeniesienie istniejącego kodu z ADM** (kod, testy i dostawcy stóp są w bibliotece, build i testy zielone 2026-12-15; podpięcie biblioteki do ADM i usunięcie kodu z ADM to osobna zmiana w ADM, szczegóły w sekcji "Plany")
 - [ ] **2. Przesuwać termin płatności jeśli wypada w święto** (art. 115 KC: święto, a od 2017 r. także sobota; w 2016 r. sobota jeszcze nie przesuwała terminu; kalendarz świąt liczony w kodzie, z 6 stycznia od 2011 r. i 24 grudnia od 2025 r.; do rozstrzygnięcia, czy przesunięcie ma być domyślne, czy włączane flagą, bo zmienia wyniki względem ADM)
 - [ ] **3. Dodać inne typy odsetek** (kolejność: odsetki ustawowe kapitałowe, stopa + 3,5 p.p., i maksymalne, czyli dwukrotność, na tym samym silniku; potem osobno odsetki podatkowe, które wymagają stopy lombardowej `lom` z XML, oraz odsetki w transakcjach handlowych, liczone w półroczach; zasady dni i zaokrąglania dla podatkowych sprawdzić w przepisach)
-- [x] **4. Zmienić komunikat błędu o braku stopy** (zrobione razem ze zmianą pobierania stóp)
 - [ ] **20. Publikacja na NuGet** (przed publikacją: sekcja "Użycie" w README, metadane w csproj: licencja, autorzy, adres repozytorium; `dotnet build` i `dotnet test` muszą przejść)
 - [ ] **21. Automat aktualizacji zaszytych stóp** (zadanie w GitHub Actions uruchamiane codziennie: pobiera pliki NBP, porównuje z zaszytym archiwum, a przy różnicy podmienia plik (kopia bez zmian), ustawia `EmbeddedRateProvider.VerifiedUpTo` na dzień sprawdzenia, uruchamia testy i publikuje nową wersję poprawkową na NuGet; do rozważenia: daty wejścia w życie w pliku to czwartki, więc być może NBP ogłasza stopę dzień wcześniej i da się wydać paczkę przed jej wejściem w życie; opisać w README, że użytkownicy mogą używać wersji pływającej w `PackageReference` albo Dependabota)
 

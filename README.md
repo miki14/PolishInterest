@@ -1,9 +1,51 @@
 # PolishInterest
-Biblioteka do liczenia odsetek zgodnie z polskimi przepisami
+Biblioteka .NET do liczenia odsetek zgodnie z polskimi przepisami. Obecnie liczy odsetki ustawowe za opóźnienie (art. 481 KC) na podstawie historii stóp referencyjnych NBP. Działa bez internetu (stopy są zaszyte w bibliotece), a na żądanie może pobrać aktualne stopy z NBP.
 
 ## Użycie
 
-OPISAĆ
+Odsetki liczy `IInterestCalculator`; gotowa implementacja to `LocalInterestCalculator`. Kalkulator warto utworzyć raz i używać ponownie (np. jako singleton), bo pobrane z NBP stopy są trzymane w pamięci instancji.
+
+```csharp
+var calculator = new LocalInterestCalculator();
+
+var input = new InterestCalculationInput
+{
+    Amount = 1000m,                        // kwota, od której liczymy odsetki
+    DateStart = new DateTime(2024, 1, 10), // termin płatności (odsetki od dnia następnego)
+    DateEnd = new DateTime(2024, 2, 9),    // dzień wpłaty (odsetki włącznie z tym dniem)
+    UseOnlineRates = false                 // domyślnie: stopy zaszyte w bibliotece, bez internetu
+};
+
+decimal interest = await calculator.CalculateInterestAsync(input);
+```
+
+Wynik to kwota odsetek zaokrąglona do groszy. Godziny w datach są ignorowane (liczy się sama data).
+
+### Co dzieje się podczas wywołania
+
+`CalculateInterestAsync` robi kolejno:
+
+1. Sprawdza, że `input` nie jest `null` (inaczej `ArgumentNullException`).
+2. Jeśli termin płatności nie jest wcześniejszy niż dzień wpłaty (wpłata w terminie), zwraca `0` i w ogóle nie odpytuje źródła stóp.
+3. Wybiera dostawcę stóp: `EmbeddedRateProvider` (stopy zaszyte), a gdy `UseOnlineRates = true`, `NbpRateProvider` (stopy z NBP).
+4. Pobiera od dostawcy całą historię stóp (`IInterestRateProvider.GetRatesAsync`).
+5. Przekazuje kwotę, daty i stopy do `StatutoryInterestMath.Calculate`, czyli czystej arytmetyki odsetek (bez bazy i bez zależności). Dzieli ona okres na odcinki w dniach zmiany stopy i na granicy lat, liczy odsetki z podziałem na 365 lub 366 dni, zaokrągla osobno każdy okres o stałej stopie i sumuje (szczegóły w sekcji "Zasady obliczeń").
+
+`StatutoryInterestMath.Calculate(amount, dateStart, dateEnd, rates)` jest publiczna, więc można jej użyć bezpośrednio, jeśli stopy masz już w pamięci.
+
+### Konstruktory kalkulatora
+
+- `new LocalInterestCalculator()` - stopy zaszyte oraz, na żądanie (`UseOnlineRates`), stopy z NBP.
+- `new LocalInterestCalculator(provider)` - jeden własny dostawca (`IInterestRateProvider`) używany zawsze, niezależnie od `UseOnlineRates`.
+- `new LocalInterestCalculator(embeddedProvider, onlineProvider)` - osobni dostawcy dla obu trybów.
+
+`IInterestCalculator` można wstrzykiwać (DI) i podmieniać w testach logiki, która korzysta z odsetek.
+
+### Błędy
+
+- `BusinessException` - okres zaczyna się przed 1 stycznia 2016 r. albo w dostarczonych danych brakuje stopy na któryś dzień okresu.
+- `InvalidOperationException` - dane o stopach są niewiarygodne (stopa poza zakresem 0-25%, zmiana o więcej niż 3 p.p. między kolejnymi wpisami, powtórzona data, pusta historia).
+- Przy `UseOnlineRates = true` awaria NBP kończy się wyjątkiem; biblioteka nie wraca po cichu do stóp zaszytych.
 
 ## Zasady obliczeń
 
@@ -25,6 +67,17 @@ może pominąć zmianę stopy, którą ta wersja biblioteki jeszcze nie zna.
 stopy z plików NBP na `static.nbp.pl` (archiwum i plik z bieżącymi stopami), sprawdzi je i użyje zamiast zaszytych.
 Jeśli NBP jest niedostępne albo poda błędne dane, liczenie kończy się wyjątkiem (biblioteka nie wraca po cichu do stóp zaszytych).
 Pobrane stopy są trzymane w pamięci przez godzinę (pamięć należy do instancji, więc kalkulator `LocalInterestCalculator` warto utworzyć raz i używać ponownie).
+
+## Struktura biblioteki
+
+- `IInterestCalculator` / `LocalInterestCalculator` - punkt wejścia, liczenie odsetek dla jednej kwoty i okresu.
+- `InterestCalculationInput` - dane wejściowe (kwota, daty, `UseOnlineRates`).
+- `StatutoryInterestMath` - arytmetyka odsetek ustawowych za opóźnienie.
+- `IInterestRateProvider` - źródło historii stóp; implementacje: `EmbeddedRateProvider` (zaszyte archiwum) i `NbpRateProvider` (NBP, z pamięcią podręczną).
+- `InterestRatePeriod` - stopa referencyjna obowiązująca od danego dnia.
+- `IReferenceRateSource`, `NbpReferenceRateSource`, `NbpReferenceRateXmlParser` - pobieranie i parsowanie plików NBP.
+- `RateHistory` - sprawdzanie wiarygodności stóp (wewnętrzne).
+- `BusinessException` - błędy wynikające z danych (np. brak stopy).
 
 ## Platformy
 
