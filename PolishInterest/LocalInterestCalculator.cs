@@ -5,7 +5,8 @@ using System.Threading.Tasks;
 namespace PolishInterest
 {
     /// <summary>
-    /// Implementacja <see cref="IInterestCalculator"/> licząca odsetki ustawowe za opóźnienie lokalnie, na podstawie
+    /// Implementacja <see cref="IInterestCalculator"/> licząca lokalnie odsetki ustawowe i maksymalne wskazanego rodzaju
+    /// (<see cref="InterestCalculationInput.InterestType"/>, domyślnie odsetki ustawowe za opóźnienie), na podstawie
     /// historii stóp referencyjnych NBP. Domyślnie stopy pochodzą z archiwum zaszytego w bibliotece
     /// (<see cref="EmbeddedRateProvider"/>, bez internetu); gdy <see cref="InterestCalculationInput.UseOnlineRates"/> jest
     /// ustawione, pobierane są z NBP (<see cref="NbpRateProvider"/>). Reguły liczenia opisuje <see cref="StatutoryInterestMath"/>.
@@ -52,7 +53,7 @@ namespace PolishInterest
             IInterestRateProvider provider = input.UseOnlineRates ? _onlineRates : _embeddedRates;
             IReadOnlyList<InterestRatePeriod> rates = await provider.GetRatesAsync().ConfigureAwait(false);
 
-            return StatutoryInterestMath.Calculate(input.Amount, deadline, input.DateEnd, rates);
+            return StatutoryInterestMath.Calculate(input.Amount, deadline, input.DateEnd, rates, input.InterestType);
         }
     }
 }

@@ -1,5 +1,5 @@
 # PolishInterest
-Biblioteka .NET do liczenia odsetek zgodnie z polskimi przepisami. Obecnie liczy odsetki ustawowe za opóźnienie (art. 481 KC) na podstawie historii stóp referencyjnych NBP. Działa bez internetu (stopy są zaszyte w bibliotece), a na żądanie może pobrać aktualne stopy z NBP.
+Biblioteka .NET do liczenia odsetek zgodnie z polskimi przepisami. Obecnie liczy odsetki ustawowe i maksymalne z Kodeksu cywilnego (domyślnie ustawowe za opóźnienie, art. 481 KC) na podstawie historii stóp referencyjnych NBP. Działa bez internetu (stopy są zaszyte w bibliotece), a na żądanie może pobrać aktualne stopy z NBP.
 
 ## Użycie
 
@@ -13,6 +13,7 @@ var input = new InterestCalculationInput
     Amount = 1000m,                        // kwota, od której liczymy odsetki
     DateStart = new DateTime(2024, 1, 10), // termin płatności (odsetki od dnia następnego)
     DateEnd = new DateTime(2024, 2, 9),    // dzień wpłaty (odsetki włącznie z tym dniem)
+    InterestType = InterestType.StatutoryDelay, // domyślnie: odsetki ustawowe za opóźnienie
     ShiftDeadlineForHolidays = true,       // domyślnie: termin w dzień wolny przesuwamy na następny dzień roboczy
     UseOnlineRates = false                 // domyślnie: stopy zaszyte w bibliotece, bez internetu
 };
@@ -31,9 +32,9 @@ Wynik to kwota odsetek zaokrąglona do groszy. Godziny w datach są ignorowane (
 3. Jeśli termin płatności (po ewentualnym przesunięciu) nie jest wcześniejszy niż dzień wpłaty (wpłata w terminie), zwraca `0` i w ogóle nie odpytuje źródła stóp.
 4. Wybiera dostawcę stóp: `EmbeddedRateProvider` (stopy zaszyte), a gdy `UseOnlineRates = true`, `NbpRateProvider` (stopy z NBP).
 5. Pobiera od dostawcy całą historię stóp (`IInterestRateProvider.GetRatesAsync`).
-6. Przekazuje kwotę, daty i stopy do `StatutoryInterestMath.Calculate`, czyli czystej arytmetyki odsetek (bez bazy i bez zależności). Dzieli ona okres na odcinki w dniach zmiany stopy i na granicy lat, liczy odsetki z podziałem na 365 lub 366 dni, zaokrągla osobno każdy okres o stałej stopie i sumuje (szczegóły w sekcji "Zasady obliczeń").
+6. Przekazuje kwotę, daty, stopy i rodzaj odsetek do `StatutoryInterestMath.Calculate`, czyli czystej arytmetyki odsetek (bez bazy i bez zależności). Dzieli ona okres na odcinki w dniach zmiany stopy i na granicy lat, liczy odsetki z podziałem na 365 lub 366 dni, zaokrągla osobno każdy okres o stałej stopie i sumuje (szczegóły w sekcji "Zasady obliczeń").
 
-`StatutoryInterestMath.Calculate(amount, dateStart, dateEnd, rates)` jest publiczna, więc można jej użyć bezpośrednio, jeśli stopy masz już w pamięci.
+`StatutoryInterestMath.Calculate(amount, dateStart, dateEnd, rates, interestType)` (przeciążenie bez rodzaju liczy odsetki ustawowe za opóźnienie) jest publiczna, więc można jej użyć bezpośrednio, jeśli stopy masz już w pamięci.
 
 ### Konstruktory kalkulatora
 
@@ -49,9 +50,22 @@ Wynik to kwota odsetek zaokrąglona do groszy. Godziny w datach są ignorowane (
 - `InvalidOperationException` - dane o stopach są niewiarygodne (stopa poza zakresem 0-25%, zmiana o więcej niż 3 p.p. między kolejnymi wpisami, powtórzona data, pusta historia).
 - Przy `UseOnlineRates = true` awaria NBP kończy się wyjątkiem; biblioteka nie wraca po cichu do stóp zaszytych.
 
+## Rodzaje odsetek
+
+Rodzaj wybiera `InterestCalculationInput.InterestType`. Wszystkie rodzaje liczą się od stopy referencyjnej NBP, a różnią się stałym dodatkiem do niej i mnożnikiem:
+
+| `InterestType` | Stopa roczna | Podstawa |
+|---|---|---|
+| `StatutoryDelay` (domyślny) | stopa referencyjna + 5,5 p.p. | odsetki ustawowe za opóźnienie, art. 481 § 2 KC |
+| `StatutoryCapital` | stopa referencyjna + 3,5 p.p. | odsetki ustawowe (kapitałowe), art. 359 § 2 KC |
+| `MaximumCapital` | 2 × (stopa referencyjna + 3,5 p.p.) | odsetki maksymalne, art. 359 § 2¹ KC |
+| `MaximumDelay` | 2 × (stopa referencyjna + 5,5 p.p.) | odsetki maksymalne za opóźnienie, art. 481 § 2¹ KC |
+
+Pozostałe zasady (dni, przesuwanie terminu, zaokrąglanie) są takie same dla wszystkich rodzajów.
+
 ## Zasady obliczeń
 
-- Odsetki ustawowe za opóźnienie (art. 481 KC): stopa referencyjna NBP + 5,5 p.p.; liczymy okresy od 1 stycznia 2016 r. (wcześniej stawkę ustalała Rada Ministrów rozporządzeniami, więc wcześniejszych okresów biblioteka nie liczy)
+- Odsetki ustawowe za opóźnienie (art. 481 KC): stopa referencyjna NBP + 5,5 p.p. (pozostałe rodzaje: zobacz sekcję "Rodzaje odsetek"); liczymy okresy od 1 stycznia 2016 r. (wcześniej stawkę ustalała Rada Ministrów rozporządzeniami, więc wcześniejszych okresów biblioteka nie liczy)
 - Rok liczony jako 365 dni lub 366 jeśli rok jest przestępny
 - Dni liczymy od pierwszego dnia po terminie zapłaty do dnia zapłaty włącznie
 - Termin płatności, który wypada w dzień wolny od pracy, przesuwamy na następny dzień roboczy (art. 115 KC), chyba że wyłączono `ShiftDeadlineForHolidays`; szczegóły w sekcji "Przesuwanie terminu płatności"
@@ -88,8 +102,9 @@ Pobrane stopy są trzymane w pamięci przez godzinę (pamięć należy do instan
 ## Struktura biblioteki
 
 - `IInterestCalculator` / `LocalInterestCalculator` - punkt wejścia, liczenie odsetek dla jednej kwoty i okresu.
-- `InterestCalculationInput` - dane wejściowe (kwota, daty, `UseOnlineRates`, `ShiftDeadlineForHolidays`).
-- `StatutoryInterestMath` - arytmetyka odsetek ustawowych za opóźnienie.
+- `InterestCalculationInput` - dane wejściowe (kwota, daty, `InterestType`, `UseOnlineRates`, `ShiftDeadlineForHolidays`).
+- `InterestType` - rodzaj odsetek (ustawowe za opóźnienie, ustawowe kapitałowe, maksymalne kapitałowe, maksymalne za opóźnienie).
+- `StatutoryInterestMath` - arytmetyka odsetek ustawowych i maksymalnych.
 - `PolishHolidays` - polskie dni wolne od pracy i przesuwanie terminu na następny dzień roboczy.
 - `IInterestRateProvider` - źródło historii stóp; implementacje: `EmbeddedRateProvider` (zaszyte archiwum) i `NbpRateProvider` (NBP, z pamięcią podręczną).
 - `InterestRatePeriod` - stopa referencyjna obowiązująca od danego dnia.

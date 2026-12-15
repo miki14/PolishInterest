@@ -5,13 +5,20 @@ using System.Globalization;
 namespace PolishInterest
 {
     /// <summary>
-    /// Czysta arytmetyka odsetek ustawowych za opóźnienie (art. 481 KC): stopa referencyjna NBP + 5,5 p.p.
+    /// Czysta arytmetyka odsetek ustawowych i maksymalnych z Kodeksu cywilnego (rodzaje opisuje <see cref="InterestType"/>),
+    /// liczonych od stopy referencyjnej NBP; domyślnie odsetek ustawowych za opóźnienie (art. 481 KC): stopa referencyjna + 5,5 p.p.
     /// Bez bazy i bez zależności - wszystkie dane dostaje w argumentach, więc da się ją w pełni pokryć testami.
     /// </summary>
     public static class StatutoryInterestMath
     {
         /// <summary>Stały dodatek do stopy referencyjnej NBP dla odsetek ustawowych za opóźnienie (punkty procentowe).</summary>
         public const decimal DelaySurchargePercent = 5.5m;
+
+        /// <summary>Stały dodatek do stopy referencyjnej NBP dla odsetek ustawowych kapitałowych (punkty procentowe).</summary>
+        public const decimal CapitalSurchargePercent = 3.5m;
+
+        /// <summary>Mnożnik, który daje odsetki maksymalne z odsetek ustawowych (odpowiednio kapitałowych albo za opóźnienie).</summary>
+        public const decimal MaximumMultiplier = 2m;
 
         /// <summary>
         /// Pierwszy dzień, od którego liczymy odsetki. Dla wcześniejszych okresów obowiązywała inna reguła ustalania stopy,
@@ -25,8 +32,9 @@ namespace PolishInterest
         /// </summary>
         /// <remarks>
         /// Okres jest dzielony na odcinki w dniach zmiany stopy i na granicy lat kalendarzowych. Odcinek daje
-        /// <c>kwota × (stopa referencyjna + 5,5) / 100 × dni / dni_w_roku</c>, gdzie dni_w_roku to 365 albo 366
-        /// zależnie od roku, w którym przypada odcinek. Odcinki o tej samej stopie (także po obu stronach 1 stycznia) sumujemy bez
+        /// <c>kwota × (stopa referencyjna + dodatek) × mnożnik / 100 × dni / dni_w_roku</c>, gdzie dodatek i mnożnik zależą od rodzaju
+        /// odsetek (zobacz <see cref="InterestType"/>; dla odsetek ustawowych za opóźnienie dodatek to 5,5, a mnożnik 1),
+        /// a dni_w_roku to 365 albo 366 zależnie od roku, w którym przypada odcinek. Odcinki o tej samej stopie (także po obu stronach 1 stycznia) sumujemy bez
         /// zaokrąglania, a dopiero sumę dla każdej stopy zaokrąglamy do groszy (połówki w górę) i sumujemy. Tak liczył gofin
         /// (zaokrąglanie osobno dla każdego okresu o stałej stopie), więc wyniki zgadzają się z jego odsetkami
         /// co do grosza także przy zmianie stopy w trakcie okresu.
@@ -38,9 +46,20 @@ namespace PolishInterest
         /// </exception>
         /// <exception cref="ArgumentException">Lista stóp nie jest posortowana rosnąco lub ma powtórzone daty.</exception>
         public static decimal Calculate(decimal amount, DateTime dateStart, DateTime dateEnd, IReadOnlyList<InterestRatePeriod> rates)
+            => Calculate(amount, dateStart, dateEnd, rates, InterestType.StatutoryDelay);
+
+        /// <summary>
+        /// Liczy odsetki wskazanego rodzaju; reguły takie same jak w przeciążeniu bez rodzaju, które liczy odsetki ustawowe za opóźnienie.
+        /// </summary>
+        /// <param name="interestType">Rodzaj odsetek: decyduje o dodatku do stopy referencyjnej i o mnożniku.</param>
+        /// <exception cref="ArgumentOutOfRangeException">Nieznany rodzaj odsetek.</exception>
+        /// <inheritdoc cref="Calculate(decimal, DateTime, DateTime, IReadOnlyList{InterestRatePeriod})"/>
+        public static decimal Calculate(decimal amount, DateTime dateStart, DateTime dateEnd, IReadOnlyList<InterestRatePeriod> rates, InterestType interestType)
         {
             if (rates == null)
                 throw new ArgumentNullException(nameof(rates));
+
+            GetSurchargeAndMultiplier(interestType, out decimal surchargePercent, out decimal multiplier);
 
             DateTime start = dateStart.Date;
             DateTime end = dateEnd.Date;
@@ -100,7 +119,7 @@ namespace PolishInterest
 
                 int daysInSegment = (segmentEnd - day).Days + 1;
                 int daysInYear = DateTime.IsLeapYear(day.Year) ? 366 : 365;
-                decimal annualRate = (rate.ReferenceRatePercent + DelaySurchargePercent) / 100m;
+                decimal annualRate = (rate.ReferenceRatePercent + surchargePercent) * multiplier / 100m;
 
                 rateSegmentTotal += amount * annualRate * daysInSegment / daysInYear;
 
@@ -110,6 +129,31 @@ namespace PolishInterest
             total += RoundToCents(rateSegmentTotal);
 
             return total;
+        }
+
+        private static void GetSurchargeAndMultiplier(InterestType interestType, out decimal surchargePercent, out decimal multiplier)
+        {
+            switch (interestType)
+            {
+                case InterestType.StatutoryDelay:
+                    surchargePercent = DelaySurchargePercent;
+                    multiplier = 1m;
+                    break;
+                case InterestType.StatutoryCapital:
+                    surchargePercent = CapitalSurchargePercent;
+                    multiplier = 1m;
+                    break;
+                case InterestType.MaximumCapital:
+                    surchargePercent = CapitalSurchargePercent;
+                    multiplier = MaximumMultiplier;
+                    break;
+                case InterestType.MaximumDelay:
+                    surchargePercent = DelaySurchargePercent;
+                    multiplier = MaximumMultiplier;
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(interestType), interestType, "Nieznany rodzaj odsetek.");
+            }
         }
 
         private static decimal RoundToCents(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);

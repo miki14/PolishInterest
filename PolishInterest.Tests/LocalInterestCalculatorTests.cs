@@ -257,5 +257,44 @@ namespace PolishInterest.Tests
             Assert.Equal(4.45m, await calculator.CalculateInterestAsync(shifted));
             Assert.Equal(4.45m, await calculator.CalculateInterestAsync(literal));
         }
+
+        // Rodzaje odsetek. Termin 10.01.2021 to niedziela, więc te testy liczą bez przesunięcia terminu.
+
+        [Fact]
+        public void InterestType_IsStatutoryDelayByDefault()
+        {
+            Assert.Equal(InterestType.StatutoryDelay, new InterestCalculationInput().InterestType);
+        }
+
+        [Fact]
+        public void Clone_CopiesInterestType()
+        {
+            var input = new InterestCalculationInput { InterestType = InterestType.MaximumCapital };
+
+            Assert.Equal(InterestType.MaximumCapital, input.Clone().InterestType);
+        }
+
+        [Theory]
+        [InlineData(InterestType.StatutoryDelay, 460)]   // 1000 × 5,6% × 30 / 365
+        [InlineData(InterestType.StatutoryCapital, 296)] // 1000 × 3,6% × 30 / 365
+        [InlineData(InterestType.MaximumCapital, 592)]   // 1000 × 7,2% × 30 / 365
+        [InlineData(InterestType.MaximumDelay, 921)]     // 1000 × 11,2% × 30 / 365
+        public async Task CalculateInterestAsync_UsesInterestTypeFromInput(InterestType interestType, int expectedCents)
+        {
+            var provider = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 0.1m));
+            var calculator = new LocalInterestCalculator(provider);
+            var input = new InterestCalculationInput
+            {
+                Amount = 1000m,
+                DateStart = new DateTime(2021, 1, 10),
+                DateEnd = new DateTime(2021, 2, 9),
+                InterestType = interestType,
+                ShiftDeadlineForHolidays = false
+            };
+
+            var result = await calculator.CalculateInterestAsync(input);
+
+            Assert.Equal(expectedCents / 100m, result);
+        }
     }
 }

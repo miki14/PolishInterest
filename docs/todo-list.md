@@ -8,63 +8,74 @@ Uwaga: Nie umieszczać w kodzie odwołań do punktów z tego pliku, ponieważ za
 
 ## Lista zmian
 
-- [x] **2. Przesuwać termin płatności jeśli wypada w święto** (art. 115 KC: święto, a od 2017 r. także sobota; w 2016 r. sobota jeszcze nie przesuwała terminu; kalendarz świąt liczony w kodzie, z 6 stycznia od 2011 r. i 24 grudnia od 2025 r.; przesunięcie domyślnie włączone, wyłączane flagą; zrobione 2026-12-15, build i testy zielone)
-- [ ] **3. Dodać inne typy odsetek** (kolejność: odsetki ustawowe kapitałowe, stopa + 3,5 p.p., i maksymalne, czyli dwukrotność, na tym samym silniku; potem osobno odsetki podatkowe, które wymagają stopy lombardowej `lom` z XML, oraz odsetki w transakcjach handlowych, liczone w półroczach; zasady dni i zaokrąglania dla podatkowych sprawdzić w przepisach)
+- [x] **3a. Odsetki ustawowe kapitałowe i maksymalne** (`InterestType`: ustawowe za opóźnienie, ustawowe kapitałowe, maksymalne kapitałowe, maksymalne za opóźnienie; ten sam silnik; zrobione 2026-12-16, testy i README dopisane, build i testy zielone, sprawdzone przez użytkownika)
+- [ ] **3b. Odsetki podatkowe** (wymagają stopy lombardowej `lom` z XML i osobnych zasad liczenia; plan zatwierdzony 2026-12-16 w sekcji "3. Inne typy odsetek", realizacja później)
+- [ ] **4. Odsetki w transakcjach handlowych** (liczone w półroczach; do sprawdzenia w ustawie o terminach zapłaty w transakcjach handlowych: dodatek do stopy referencyjnej w czasie, z którego dnia bierzemy stopę dla danego półrocza; wymaga innego silnika niż odcinki wg dat zmian stóp, więc osobnego planu)
 - [ ] **20. Publikacja na NuGet** (przed publikacją: sekcja "Użycie" w README, metadane w csproj: licencja, autorzy, adres repozytorium; `dotnet build` i `dotnet test` muszą przejść)
 - [ ] **21. Automat aktualizacji zaszytych stóp** (zadanie w GitHub Actions uruchamiane codziennie: pobiera pliki NBP, porównuje z zaszytym archiwum, a przy różnicy podmienia plik (kopia bez zmian), ustawia `EmbeddedRateProvider.VerifiedUpTo` na dzień sprawdzenia, uruchamia testy i publikuje nową wersję poprawkową na NuGet; do rozważenia: daty wejścia w życie w pliku to czwartki, więc być może NBP ogłasza stopę dzień wcześniej i da się wydać paczkę przed jej wejściem w życie; opisać w README, że użytkownicy mogą używać wersji pływającej w `PackageReference` albo Dependabota)
-- [ ] **22. Nazwa i podział biblioteki** (do rozważenia przed publikacją na NuGet: zostaje PolishInterest czy zmieniamy nazwę na ogólniejszą, która obejmie odsetki i dni wolne, czy rozbijamy to na dwie osobne biblioteki, odsetki oraz kalendarz dni wolnych `PolishHolidays`)
+- [ ] **22. Nazwa i podział biblioteki** (rekomendacja: dwie biblioteki, szczegóły w sekcji Plany, do akceptacji; do rozważenia przed publikacją na NuGet: zostaje PolishInterest czy zmieniamy nazwę na ogólniejszą, która obejmie odsetki i dni wolne, czy rozbijamy to na dwie osobne biblioteki, odsetki oraz kalendarz dni wolnych `PolishHolidays`)
 
 
 ## Plany (do akceptacji przed wdrożeniem)
 
-### 1. Przeniesienie istniejącego kodu z ADM
+### 3. Inne typy odsetek
 
-**Stan (2026-12-15): kod i testy skopiowane i przeniesione na `DateTime`, dostawcy stóp (zaszyty i z NBP) dopisani razem z testami, build i testy zielone (sprawdzone przez użytkownika). ADM zostaje bez zmian (tylko kopiujemy); podpięcie biblioteki i usunięcie kodu z ADM dopiero, gdy biblioteka będzie gotowa.**
+**Stan (2026-12-16): 3a zrobione (kod, testy i README), build i testy zielone (sprawdzone przez użytkownika). Plan 3b zatwierdzony, ale jeszcze nie realizowany. Transakcje handlowe wydzielone do osobnego punktu 4.**
 
-Zakres: kopiujemy z `ADM.Core/Services/Interest` pliki `StatutoryInterestMath`, `LocalInterestCalculator`, `IInterestCalculator`, `IInterestRateProvider`, `InterestRatePeriod`, `InterestCalculationInput` oraz testy `StatutoryInterestMathTests` i `LocalInterestCalculatorTests`. Źródło stóp z NBP (`IReferenceRateSource`, `NbpReferenceRateSource`, `NbpReferenceRateXmlParser`, `ReferenceRateEntry` i ich testy) też kopiujemy, patrz "Pobieranie stóp". Nie kopiujemy kodu związanego z bazą i programem ADM (`InterestRateProvider`, `InterestRateUpdater`, `InterestRateMails`, encje, migracja), `InterestStartDateType`, DTO wydruków ani `InterestCalculationOutput` (wygląda na model podziału wpłaty; do sprawdzenia).
+**3a (zrobione).** Nowy publiczny `enum InterestType` (domyślnie `StatutoryDelay`) i właściwość `InterestCalculationInput.InterestType`. Stopa roczna to `(stopa referencyjna + dodatek) × mnożnik`: za opóźnienie dodatek 5,5 p.p., kapitałowe 3,5 p.p., maksymalne mnożnik 2 (art. 359 § 2 i 2¹ oraz art. 481 § 2 i 2¹ KC). `StatutoryInterestMath.Calculate` ma przeciążenie z rodzajem, stara sygnatura deleguje do niego z `StatutoryDelay`, więc dotychczasowe wyniki się nie zmieniają. Dni (365/366), zaokrąglanie osobno dla każdej stopy i zakres od 2016-01-01 bez zmian. Dla maksymalnych przyjęto obie odmiany (kapitałowe i za opóźnienie).
 
-Reguły liczenia bez zmian, wyniki co do grosza jak w ADM: odsetki od dnia po terminie do dnia wpłaty włącznie, stopa referencyjna NBP + 5,5 p.p., 365 albo 366 dni zależnie od roku, zaokrąglanie osobno dla każdej stopy (połówki w górę). Testy przenosimy 1:1 (te same przypadki i oczekiwane kwoty). Zmienia się tylko skąd biorą się stopy.
+**3b (plan zatwierdzony 2026-12-16, do realizacji później): odsetki podatkowe (Ordynacja podatkowa).** Ustalenia z przepisów, które różnią się od pierwotnego założenia ("dwukrotność lombardowej"):
 
-Szkielet: pliki `InterestCalculator`, `InterestResult`, `InterestSegment`, `RateChange` i `InterestCalculatorTests` zostały przemianowane na `*.do-usuniecia` i skasowane przez użytkownika. Liczyły zawsze przez 365 dni, więc dawały inne wyniki niż ADM.
-
-Decyzje:
-
-1. **Platformy docelowe (zdecydowane).** Biblioteka tylko w jednej wersji, `netstandard2.0` (bez utrzymywania równoległych bibliotek), a testy tylko na `net11.0` (bez osobnego przebiegu na .NET Framework). W publicznym API zamiast `DateOnly` używamy `DateTime` (data bez godziny, normalizowana przez `.Date`). Przy kopiowaniu zamienione: `ArgumentNullException.ThrowIfNull` na ręczne sprawdzenie, `ReadAsStringAsync()` bez tokena, a `record` zostaje dzięki polyfillowi `IsExternalInit`. Wyniki mają zostać co do grosza takie same, co pilnują przeniesione testy.
-2. **Wyjątek (zdecydowane).** Własny `BusinessException` tylko w PolishInterest (same komunikaty, bez pól `Description`, `Code`, `ShouldSendEmail` z ADM), z tymi samymi komunikatami co dziś. Po podpięciu do ADM będą dwa typy o tej nazwie w różnych przestrzeniach nazw, więc trzeba będzie to rozstrzygnąć przy podpinaniu.
-3. **Przestrzeń nazw (zdecydowane).** `PolishInterest` zamiast `ADM.Core.Services.Interest`; nazwy typów bez zmian.
-4. **Przesuwanie terminu przy podpinaniu do ADM (do rozstrzygnięcia przy podpinaniu).** Biblioteka domyślnie przesuwa termin płatności wypadający w dzień wolny (`InterestCalculationInput.ShiftDeadlineForHolidays = true`), a ADM dziś liczy od terminu podanego dosłownie. Trzeba wtedy zdecydować, czy ADM ustawia flagę na `false` (wyniki jak dotąd), czy zostawia `true` (wyniki zgodne z art. 115 KC, inne dla terminów w dni wolne).
-
-Przyjęte domyślnie (do sprzeciwu): testy na samym xunit, bez Moq i FluentAssertions (ręczny fałszywy dostawca stóp zamiast Moq), te same przypadki.
-
-**Pobieranie stóp** (zrobione 2026-12-15, build i testy zielone):
-
-- Archiwum stóp NBP (od 1998-02-26) jest zaszyte w pakiecie jako zasób wbudowany. `EmbeddedRateProvider` czyta je i sprawdza raz. Publiczna data `EmbeddedRateProvider.VerifiedUpTo` mówi, do kiedy stopy sprawdzono z NBP; ustawiamy ją przy każdej aktualizacji zaszytych stóp.
-- `InterestCalculationInput.UseOnlineRates` (domyślnie `false`) wybiera dostawcę. Dla `false` liczymy ze stóp zaszytych, bez internetu. Dla `true` `NbpRateProvider` pobiera stopy z NBP (archiwum i plik z bieżącymi stopami, scalone przez `NbpReferenceRateSource`) i liczy z pobranych.
-- `NbpRateProvider` trzyma pobrane stopy w pamięci przez godzinę (konfigurowalne, zero wyłącza pamięć podręczną). Przy awarii NBP albo błędnych danych rzuca wyjątek; nie wraca po cichu do stóp zaszytych.
-- Walidacja stóp (zaszytych i pobranych): stopa 0-25%, zmiana najwyżej 3 p.p. między kolejnymi wpisami, brak powtórzonych dat, niepusta historia. Sprawdzone ręcznie na archiwum: największa stopa to 24,00%, a największa zmiana 2,5 p.p. (potwierdzi to test na zaszytym pliku).
-- `LocalInterestCalculator` ma konstruktor domyślny (zaszyty plus NBP), konstruktor z jednym dostawcą (używany w obu trybach) i konstruktor z dwoma dostawcami.
-- Komunikat o braku stopy nie odsyła już do aktualizacji stóp: mówi, że w dostarczonych danych brakuje stopy na dany dzień.
-- Powtórzone stopy w archiwum (2001-11-29 i 2001-12-01 oraz 2009-06-25 i 2010-01-01) nie mają znaczenia, bo są sprzed pierwszej obsługiwanej daty, więc ich nie scalamy.
-- **Pierwsza obsługiwana data (zdecydowane 2026-12-15).** `FirstSupportedDate` zostaje 2016-01-01. Do końca 2015 r. odsetki ustawowe ustalała stałą stawką Rada Ministrów rozporządzeniami (nie wzorem ze stopy NBP), więc dla wcześniejszych okresów wzór "stopa referencyjna + 5,5 p.p." dałby błędne wyniki. Obsługa okresów sprzed 2016 wymagałaby osobnej tabeli stawek z rozporządzeń.
-- Stopa obowiązująca 1.01.2016 zaczyna się jeszcze w 2015 r., więc zaszyte dane muszą zawierać wpisy sprzed 2016 (zawierają całe archiwum).
-
-### 2. Przesuwanie terminu płatności, gdy wypada w dzień wolny
-
-**Stan (2026-12-15): zrobione, build i testy zielone (sprawdzone przez użytkownika). Kalendarz własny w PolishInterest (`PolishHolidays`).**
-
-Zasada (art. 115 KC): jeśli termin płatności przypada na dzień ustawowo wolny od pracy, termin upływa następnego dnia, który nie jest dniem wolnym. Od 1.01.2017 r. dniem takim jest także sobota; w 2016 r. sobota jeszcze terminu nie przesuwała. Odsetki liczymy od dnia następującego po przesuniętym terminie.
-
-Decyzje:
-
-1. **Przesunięcie domyślnie włączone (zdecydowane).** Nowa właściwość `InterestCalculationInput.ShiftDeadlineForHolidays` (bool, domyślnie `true`), bo tego wymagają przepisy, a biblioteka jest publiczna (NuGet). Zmienia to wyniki względem ADM dla terminów wypadających w dni wolne. Przeniesione testy z ADM, które mają odpowiadać ADM co do grosza, ustawiają flagę na `false` jawnie. Przy podpinaniu biblioteki do ADM trzeba będzie rozstrzygnąć, czy ADM zostawia flagę `false` (stare wyniki), czy przechodzi na `true` (wyniki zgodne z KC).
-2. **Kalendarz świąt (zdecydowane).** Rekomendacja: własny, mały kod w `PolishHolidays.cs`, bez zależności. Gotowa biblioteka `Nager.Date` w wersji 2.x wymaga klucza licencyjnego (`HolidaySystem.LicenseKey`) i ciągnie dodatkową zależność `Nager.LicenseSystem`; wersje 1.x mają ostatnie wydanie z początku 2024 r., więc raczej nie znają Wigilii jako święta od 2025 r. Poza tym sobotę od 2017 r. i tak musimy dopisać sami, a biblioteka ma zostać bez zależności w jednej wersji `netstandard2.0`.
+- Stawka podstawowa (art. 56 § 1 OP) to 200% podstawowej stopy lombardowej NBP plus 2 p.p., nie mniej niż 8% (przy obecnej lombardowej 4,25% daje to 10,5%). Obniżona (art. 56a) to 50%, a podwyższona (art. 56b, tylko VAT i akcyza) to 150% stawki podstawowej; minimum 8% dotyczy stawki podstawowej, nie obniżonej. Stawka zmienia się od dnia zmiany stopy lombardowej (art. 56c).
+- Wzór z rozporządzenia Ministra Finansów z 22.08.2005: `kwota × dni × stawka / 365`, **zawsze 365, także w roku przestępnym** (w odsetkach cywilnych dzielimy przez 366). Przy zmianie stawki liczymy odrębnie za każdy okres, a **zaokrąglamy dopiero sumę, do pełnych złotych** (art. 63 § 1 OP: końcówki poniżej 50 groszy pomijamy, od 50 groszy podwyższamy). Odsetki cywilne zaokrąglamy do groszy osobno dla każdej stopy.
+- Dni: od dnia następnego po terminie do dnia zapłaty włącznie, jak dotąd.
+- Termin przypadający na dzień wolny lub sobotę przesuwa się na następny dzień roboczy również w 2016 r. (art. 12 § 5 OP; w KC sobota przesuwa dopiero od 2017 r.). Do potwierdzenia w tekście przepisu przy wdrażaniu.
 
 Zakres:
 
-- `PolishHolidays` (publiczna klasa statyczna): święta stałe 1.01, 1.05, 3.05, 15.08, 1.11, 11.11, 25.12, 26.12; 6.01 od 2011 r.; 24.12 od 2025 r.; ruchome: niedziela i poniedziałek wielkanocny (algorytm wyznaczania Wielkanocy), Zielone Świątki (Wielkanoc + 49 dni), Boże Ciało (Wielkanoc + 60 dni); niedziele; soboty od 2017 r. Metoda `ShiftToNextBusinessDay(DateTime)` zwraca ten sam dzień, jeśli nie jest wolny, a inaczej pierwszy następny dzień roboczy (obsługuje serie dni wolnych, np. 24-28.12.2025 daje poniedziałek 29.12.2025).
-- `LocalInterestCalculator.CalculateInterestAsync` przesuwa `DateStart` na kopii (wejścia nie mutujemy), gdy flaga jest włączona, i dopiero potem sprawdza, czy termin jest wcześniejszy niż dzień wpłaty (wpłata w przesuniętym terminie daje 0). `StatutoryInterestMath` zostaje bez zmian, jako czysta arytmetyka.
-- Komentarz przy fladze opisuje regułę słowami, bez odwołań do tego pliku.
+- Stopa lombardowa: `ReferenceRateEntry` i `InterestRatePeriod` dostają `LombardRatePercent`; `NbpReferenceRateXmlParser` czyta `lom` z archiwum i z pliku z bieżącymi stopami, `RateHistory` je waliduje (zakres i maksymalny skok, po sprawdzeniu archiwum), `NbpReferenceRateSource` scala. Dotychczasowe konstruktory zostają, żeby nie psuć publicznego API; testy parsera, scalania i walidacji.
+- Nowe wartości `InterestType`: `TaxBasic`, `TaxReduced`, `TaxIncreased`. Wywołujący sam wybiera odmianę, bo warunki jej stosowania (korekta deklaracji, VAT/akcyza) zależą od sprawy.
+- Osobna arytmetyka (np. `TaxInterestMath`), bo reguły dni i zaokrąglania są inne niż w KC; wynik to pełne złote. Zakres od 2016-01-01 zostaje.
+- Przesuwanie terminu dla odsetek podatkowych: soboty także w 2016 r. (osobny parametr w `PolishHolidays`).
+- Poza zakresem (opisane w README): art. 54 OP (nienaliczanie odsetek poniżej progu zależnego od opłaty pocztowej), warunki stosowania stawki obniżonej i podwyższonej, odsetki od zaliczek na podatek (inny dzień końca naliczania), opłata prolongacyjna.
+- Testy: rozpisane ręcznie przypadki dla każdej odmiany (stawka stała, zmiana lombardowej w trakcie okresu, rok przestępny z dzieleniem przez 365, zaokrąglenie sumy do złotych na granicy 50 groszy, minimum 8%).
 
-Testy (xunit, net11.0): daty Wielkanocy dla lat 2016-2030; każde święto stałe i ruchome; granice 6.01 (2010 i 2011) oraz 24.12 (2024 i 2025); sobota w 2016 (bez przesunięcia) i w 2017 (z przesunięciem); seria 24-28.12.2025; Wielkanoc (sobota przed niedzielą wielkanocną daje wtorek); kalkulator z flagą włączoną i wyłączoną, w tym wpłata w przesuniętym terminie.
+### 22. Podział na dwie biblioteki: PolishHolidays i PolishInterest
 
-Dokumentacja: sekcja w README o przesuwaniu terminu i fladze.
+**Stan (2026-12-16): plan do akceptacji, w kodzie nic nie zmieniono. Rekomendacja: dwie biblioteki. Zatwierdzone: nazwa klasy `PolishCalendar`, zestaw publicznych metod i zakres lat od 2011 (decyzje 3, 4 i 6); reszta planu czeka na akceptację.**
+
+Cel: kalendarz dni wolnych od pracy ma być dostępny publicznie jako samodzielny pakiet NuGet (sprawdzenie, czy data jest dniem wolnym, najbliższy dzień roboczy po dacie itp.), a `PolishInterest` ma z niego korzystać jako ze zwykłej zależności.
+
+Dlaczego dwie biblioteki, a nie jedna z ogólniejszą nazwą:
+
+- Różni odbiorcy: kto chce tylko kalendarz, nie powinien dostawać kalkulatora odsetek, zaszytego archiwum stóp NBP ani kodu z `HttpClient`.
+- Osobne wersjonowanie: automat z punktu 21 wydaje wersje poprawkowe przy każdej zmianie stóp; w jednej bibliotece każde takie wydanie byłoby też nową wersją kalendarza, który zmienia się rzadko (zmiana prawa o świętach).
+- Nazwa: `PolishHolidays` i `PolishInterest` mówią dokładnie, co zawierają; ogólna nazwa obiecywałaby więcej i gorzej się wyszukiwała na NuGet.
+- Zależność jest jednokierunkowa (odsetki zależą od świąt, nigdy odwrotnie), więc nie ma cyklu.
+
+Decyzje do zatwierdzenia:
+
+1. **Struktura.** Zostaje jedno repo i jedno solution. Dochodzą projekty `PolishHolidays` i `PolishHolidays.Tests` (obok `PolishInterest` i `PolishInterest.Tests`), wspólne `Directory.Build.props` zostaje. `PolishInterest` odwołuje się do `PolishHolidays` przez `ProjectReference`, a przy pakowaniu powstaje z tego zwykła zależność NuGet (dolna granica wersji, bez górnej). Nazwa repozytorium bez zmian.
+2. **Platforma.** Jak w `PolishInterest`: `netstandard2.0`, testy na `net11.0`, w publicznym API `DateTime` (data bez godziny, normalizowana przez `.Date`). Biblioteka kalendarza bez żadnych zależności. Polyfill `IsExternalInit` tylko jeśli kalendarz go potrzebuje (osobna wewnętrzna kopia w projekcie).
+3. **Nazwa klasy.** Przestrzeń nazw `PolishHolidays` z klasą o tej samej nazwie powoduje niewygodną kolizję przy odwołaniach (`PolishHolidays.PolishHolidays`). Zdecydowane (2026-12-16): przestrzeń nazw `PolishHolidays`, klasa statyczna `PolishCalendar`.
+4. **Publiczne API pierwszej wersji (zdecydowane 2026-12-16).** Inspiracja: istniejące pakiety do polskich świąt (m.in. `Szyb.PolishHolidays` na NuGet, `poland-public-holidays` na npm) oferują zwykle tylko listę świąt roku i sprawdzenie daty; arytmetyki dni roboczych w nich nie ma, i to ma być przewaga tego pakietu.
+   - `IsPublicHoliday(DateTime)`: tylko święta ustawowe wolne od pracy (z regułami lat: 6 stycznia od 2011 r., 24 grudnia od 2025 r.);
+   - `TryGetPublicHoliday(DateTime, out PublicHoliday)`: jakie święto wypada w danym dniu (data i polska nazwa); `IsPublicHoliday` jest jego skrótem;
+   - `IsNonWorkingDay(DateTime)`: święto, niedziela oraz sobota od 2017 r. (reguła art. 115 KC);
+   - `NextBusinessDay(DateTime)`: najbliższy dzień roboczy ściśle po podanej dacie;
+   - `ShiftToNextBusinessDay(DateTime)`: ta sama data, jeśli jest dniem roboczym, inaczej najbliższy następny (istniejąca metoda);
+   - `AddBusinessDays(DateTime, int)`: dodanie lub odjęcie dni roboczych;
+   - `GetPublicHolidays(int year)`: lista świąt roku (`PublicHoliday` z polami `Date` i `Name`, nazwa po polsku, np. "Boże Ciało").
+   Na później (jeśli ktoś o to poprosi): `PreviousBusinessDay`, `CountBusinessDays`, angielskie nazwy świąt. Po publikacji każda publiczna metoda to zobowiązanie wobec wersjonowania semantycznego, więc zestaw zatwierdzamy przed punktem 20.
+5. **Semantyka dnia roboczego.** "Dzień roboczy" oznacza tu regułę terminów cywilnoprawnych z art. 115 KC, a nie grafik pracownika: w prawie pracy sobota zależy od rozkładu czasu pracy, a święto w sobotę obniża wymiar czasu pracy. Opisujemy to w README i w komentarzach dokumentacyjnych metod, żeby nikt nie liczył nią dni urlopu.
+6. **Zakres lat (zdecydowane 2026-12-16).** Reguły kodu są sprawdzone dla lat od 2011 (wprowadzenie 6 stycznia). Dla dat sprzed 2011 r. metody publiczne rzucają `ArgumentOutOfRangeException` z jasnym komunikatem zamiast zwracać wynik, którego nie weryfikowaliśmy (inne biblioteki nie sprawdzają historii prawa i zwracają święta także dla dawnych lat). Rozszerzenie zakresu (np. do 1990) wymaga najpierw sprawdzenia w ustawie o dniach wolnych od pracy i jej nowelizacjach, jak zmieniała się lista świąt; można to zrobić później bez łamania API. Górnej granicy nie ma, a README zaznacza, że reguły odpowiadają prawu z 2026 r. Dla `PolishInterest` bez znaczenia, bo liczy od 2016 r.
+
+Zmiany w `PolishInterest`: usunięcie `PolishHolidays.cs` (kod przechodzi do nowego projektu), `LocalInterestCalculator` wywołuje publiczne API kalendarza (`ShiftToNextBusinessDay`), reszta bez zmian; wyniki i testy kalkulatora muszą zostać takie same co do grosza.
+
+Testy (xunit, net11.0): istniejące `PolishHolidaysTests` przenosimy do `PolishHolidays.Tests` (te same przypadki), dodajemy testy nowych metod: `IsPublicHoliday` dla 6 stycznia 2010 i 2011 oraz 24 grudnia 2024 i 2025, `IsNonWorkingDay` dla soboty 2016 (nie) i 2017 (tak), `NextBusinessDay` przez serię 24-28.12.2025 oraz przez Wielkanoc, `AddBusinessDays` przez weekend i święto (w obie strony), `TryGetPublicHoliday` (nazwa święta, brak święta w zwykły dzień), `GetPublicHolidays` (liczba, daty i nazwy świąt w wybranych latach), data sprzed zakresu lat.
+
+Wpływ na pozostałe punkty: punkt 20 obejmuje oba pakiety (README i metadane csproj osobno, publikacja najpierw `PolishHolidays`, potem `PolishInterest`); punkt 21 dotyczy tylko `PolishInterest`, a kalendarz wydajemy ręcznie przy zmianie prawa.
+
+Kolejność wdrożenia po akceptacji: (1) nowe projekty i przeniesienie kodu oraz testów, build i testy zielone; (2) nowe publiczne API z testami; (3) README (osobne dla kalendarza, przykłady użycia) i aktualizacja punktów 20, 21 i 22 na liście.
+
+Przyjęte domyślnie (do sprzeciwu): jedno repo, kalendarz bez zależności i bez konfiguracji (święta nie są parametryzowane przez użytkownika), te same narzędzia testowe co dotąd.

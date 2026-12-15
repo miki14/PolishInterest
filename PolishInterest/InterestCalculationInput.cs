@@ -18,6 +18,12 @@ namespace PolishInterest
         public DateTime DateEnd { get; set; }
 
         /// <summary>
+        /// Rodzaj liczonych odsetek (zobacz <see cref="PolishInterest.InterestType"/>). Domyślnie odsetki ustawowe za opóźnienie
+        /// (<see cref="PolishInterest.InterestType.StatutoryDelay"/>).
+        /// </summary>
+        public InterestType InterestType { get; set; } = InterestType.StatutoryDelay;
+
+        /// <summary>
         /// Czy pobrać aktualne stopy z NBP (static.nbp.pl) zamiast użyć stóp zaszytych w bibliotece. Domyślnie <c>false</c>:
         /// biblioteka nie łączy się wtedy z internetem, ale zna tylko stopy z chwili wydania (zobacz
         /// <see cref="EmbeddedRateProvider.VerifiedUpTo"/>). Gdy <c>true</c>, a NBP jest niedostępne lub poda błędne dane,

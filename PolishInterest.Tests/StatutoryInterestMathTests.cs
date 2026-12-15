@@ -199,5 +199,97 @@ namespace PolishInterest.Tests
 
             Assert.Equal(6.54m, result);
         }
+
+        // Rodzaje odsetek: kwota × (stopa referencyjna + dodatek) × mnożnik / 100 × dni / dni_w_roku, gdzie dodatek to 5,5 (za opóźnienie)
+        // albo 3,5 (kapitałowe), a mnożnik to 1 (ustawowe) albo 2 (maksymalne). Oczekiwane kwoty w groszach, liczone ręcznie.
+
+        [Theory]
+        [InlineData(InterestType.StatutoryDelay, 460)]   // 1000 × 5,6% × 30 / 365 = 4,6027...
+        [InlineData(InterestType.StatutoryCapital, 296)] // 1000 × 3,6% × 30 / 365 = 2,9589...
+        [InlineData(InterestType.MaximumCapital, 592)]   // 1000 × 7,2% × 30 / 365 = 5,9178...
+        [InlineData(InterestType.MaximumDelay, 921)]     // 1000 × 11,2% × 30 / 365 = 9,2055...
+        public void InterestTypes_SingleSegment_NonLeapYear(InterestType interestType, int expectedCents)
+        {
+            var rates = Rates(Rate(2021, 1, 1, 0.1m));
+
+            var result = StatutoryInterestMath.Calculate(1000m, new DateTime(2021, 1, 10), new DateTime(2021, 2, 9), rates, interestType);
+
+            Assert.Equal(expectedCents / 100m, result);
+        }
+
+        [Theory]
+        [InlineData(InterestType.StatutoryDelay, 922)]   // 1000 × 11,25% × 30 / 366 = 9,2213...
+        [InlineData(InterestType.StatutoryCapital, 758)] // 1000 × 9,25% × 30 / 366 = 7,5819...
+        [InlineData(InterestType.MaximumCapital, 1516)]  // 1000 × 18,5% × 30 / 366 = 15,1639...
+        [InlineData(InterestType.MaximumDelay, 1844)]    // 1000 × 22,5% × 30 / 366 = 18,4426...
+        public void InterestTypes_LeapYear_DivideBy366(InterestType interestType, int expectedCents)
+        {
+            var rates = Rates(Rate(2024, 1, 1, 5.75m));
+
+            var result = StatutoryInterestMath.Calculate(1000m, new DateTime(2024, 2, 1), new DateTime(2024, 3, 2), rates, interestType);
+
+            Assert.Equal(expectedCents / 100m, result);
+        }
+
+        [Theory]
+        [InlineData(InterestType.StatutoryDelay, 654)]   // 3,4658 + 3,0738
+        [InlineData(InterestType.StatutoryCapital, 539)] // 1000 × (0,095 × 11 / 365 + 0,0925 × 10 / 366) = 2,8630 + 2,5273
+        [InlineData(InterestType.MaximumCapital, 1078)]  // 1000 × (0,19 × 11 / 365 + 0,185 × 10 / 366) = 5,7260 + 5,0546
+        [InlineData(InterestType.MaximumDelay, 1308)]    // 1000 × (0,23 × 11 / 365 + 0,225 × 10 / 366) = 6,9315 + 6,1475
+        public void InterestTypes_RateChangeAndNewYearInOnePeriod_SplitAtBoth(InterestType interestType, int expectedCents)
+        {
+            // Stopa referencyjna 6,0% do 31.12.2023 i 5,75% od 1.01.2024; odcinki: 11 dni 2023 (/365) i 10 dni 2024 (/366).
+            var rates = Rates(Rate(2022, 1, 1, 6.0m), Rate(2024, 1, 1, 5.75m));
+
+            var result = StatutoryInterestMath.Calculate(1000m, new DateTime(2023, 12, 20), new DateTime(2024, 1, 10), rates, interestType);
+
+            Assert.Equal(expectedCents / 100m, result);
+        }
+
+        [Fact]
+        public void StatutoryCapital_RoundsEachRateSegmentSeparately()
+        {
+            // Stopa 4,00% do 4.03.2026 (7,5%) i 3,75% od 5.03.2026 (7,25%), kwota 119,42:
+            // 63 dni × 7,5% = 1,5459... -> 1,55 oraz 21 dni × 7,25% = 0,4981... -> 0,50, razem 2,05 (zaokrąglenie sumy raz dałoby 2,04).
+            var rates = Rates(Rate(2025, 12, 4, 4.00m), Rate(2026, 3, 5, 3.75m));
+
+            var result = StatutoryInterestMath.Calculate(119.42m, new DateTime(2025, 12, 31), new DateTime(2026, 3, 25), rates, InterestType.StatutoryCapital);
+
+            Assert.Equal(2.05m, result);
+        }
+
+        [Fact]
+        public void CalculateWithoutInterestType_IsStatutoryDelay()
+        {
+            var rates = Rates(Rate(2021, 1, 1, 0.1m));
+
+            var withoutType = StatutoryInterestMath.Calculate(1000m, new DateTime(2021, 1, 10), new DateTime(2021, 2, 9), rates);
+            var withType = StatutoryInterestMath.Calculate(1000m, new DateTime(2021, 1, 10), new DateTime(2021, 2, 9), rates, InterestType.StatutoryDelay);
+
+            Assert.Equal(withType, withoutType);
+            Assert.Equal(4.60m, withoutType);
+        }
+
+        [Theory]
+        [InlineData(InterestType.StatutoryDelay)]
+        [InlineData(InterestType.StatutoryCapital)]
+        [InlineData(InterestType.MaximumCapital)]
+        [InlineData(InterestType.MaximumDelay)]
+        public void InterestTypes_PeriodStartingBeforeFirstSupportedDate_Throws(InterestType interestType)
+        {
+            var rates = Rates(Rate(2015, 3, 5, 1.5m));
+
+            Assert.Throws<BusinessException>(
+                () => StatutoryInterestMath.Calculate(1000m, new DateTime(2015, 12, 30), new DateTime(2016, 1, 5), rates, interestType));
+        }
+
+        [Fact]
+        public void UnknownInterestType_Throws()
+        {
+            var rates = Rates(Rate(2021, 1, 1, 0.1m));
+
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => StatutoryInterestMath.Calculate(1000m, new DateTime(2021, 1, 10), new DateTime(2021, 2, 9), rates, (InterestType)99));
+        }
     }
 }
