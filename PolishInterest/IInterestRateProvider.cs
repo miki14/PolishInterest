@@ -5,13 +5,15 @@ namespace PolishInterest
 {
     /// <summary>
     /// Dostarcza historię stóp referencyjnych NBP, z której liczone są odsetki ustawowe.
+    /// Biblioteka ma dwie gotowe implementacje: <see cref="EmbeddedRateProvider"/> (stopy zaszyte w bibliotece)
+    /// i <see cref="NbpRateProvider"/> (stopy pobierane z NBP).
     /// </summary>
     public interface IInterestRateProvider
     {
         /// <summary>
         /// Zwraca wszystkie znane stopy posortowane rosnąco po dacie początku obowiązywania (bez powtórzeń dat).
-        /// Za każdym razem czyta aktualny stan źródła - stopy może zmieniać osobny proces (np. aktualizacja w tle),
-        /// więc wynik nie jest przechowywany w pamięci między wywołaniami.
+        /// Implementacja może przechowywać wynik w pamięci, ale musi pilnować, żeby nie był przestarzały
+        /// (np. <see cref="NbpRateProvider"/> odświeża go po upływie czasu pamięci podręcznej).
         /// </summary>
         Task<IReadOnlyList<InterestRatePeriod>> GetRatesAsync();
     }

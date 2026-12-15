@@ -72,7 +72,7 @@ namespace PolishInterest
                 if (rateIndex < 0)
                 {
                     throw new BusinessException(
-                        $"Brak stopy odsetek dla dnia {Format(day)}. Uruchom aktualizację stóp odsetek.");
+                        $"Brak stopy referencyjnej NBP obowiązującej w dniu {Format(day)} w dostarczonych danych o stopach.");
                 }
 
                 if (rateIndex != currentRateIndex)

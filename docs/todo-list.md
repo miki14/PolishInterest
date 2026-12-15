@@ -8,20 +8,21 @@ Uwaga: Nie umieszczać w kodzie odwołań do punktów z tego pliku, ponieważ za
 
 ## Lista zmian
 
-- [ ] **1. Przeniesienie istniejącego kodu z ADM** (plan do akceptacji, szczegóły w sekcji "Plany")
-- [ ] **2. Przesuwać termin płatności jeśli wypada w święto**
-- [ ] **3. Dodać inne typy odsetek**
-- [ ] **4. Zmienić komunikat błędu o braku stopy** (obecny kończy się słowami "Uruchom aktualizację stóp odsetek", co w bibliotece nic nie znaczy; zmienić razem ze zmianą pobierania stóp)
-- [ ] **20. Publikacja na NuGet**
+- [x] **1. Przeniesienie istniejącego kodu z ADM** (kod, testy i dostawcy stóp są w bibliotece, build i testy zielone 2026-12-15; podpięcie biblioteki do ADM i usunięcie kodu z ADM to osobna zmiana w ADM, szczegóły w sekcji "Plany")
+- [ ] **2. Przesuwać termin płatności jeśli wypada w święto** (art. 115 KC: święto, a od 2017 r. także sobota; w 2016 r. sobota jeszcze nie przesuwała terminu; kalendarz świąt liczony w kodzie, z 6 stycznia od 2011 r. i 24 grudnia od 2025 r.; do rozstrzygnięcia, czy przesunięcie ma być domyślne, czy włączane flagą, bo zmienia wyniki względem ADM)
+- [ ] **3. Dodać inne typy odsetek** (kolejność: odsetki ustawowe kapitałowe, stopa + 3,5 p.p., i maksymalne, czyli dwukrotność, na tym samym silniku; potem osobno odsetki podatkowe, które wymagają stopy lombardowej `lom` z XML, oraz odsetki w transakcjach handlowych, liczone w półroczach; zasady dni i zaokrąglania dla podatkowych sprawdzić w przepisach)
+- [x] **4. Zmienić komunikat błędu o braku stopy** (zrobione razem ze zmianą pobierania stóp)
+- [ ] **20. Publikacja na NuGet** (przed publikacją: sekcja "Użycie" w README, metadane w csproj: licencja, autorzy, adres repozytorium; `dotnet build` i `dotnet test` muszą przejść)
+- [ ] **21. Automat aktualizacji zaszytych stóp** (zadanie w GitHub Actions uruchamiane codziennie: pobiera pliki NBP, porównuje z zaszytym archiwum, a przy różnicy podmienia plik (kopia bez zmian), ustawia `EmbeddedRateProvider.VerifiedUpTo` na dzień sprawdzenia, uruchamia testy i publikuje nową wersję poprawkową na NuGet; do rozważenia: daty wejścia w życie w pliku to czwartki, więc być może NBP ogłasza stopę dzień wcześniej i da się wydać paczkę przed jej wejściem w życie; opisać w README, że użytkownicy mogą używać wersji pływającej w `PackageReference` albo Dependabota)
 
 
 ## Plany (do akceptacji przed wdrożeniem)
 
 ### 1. Przeniesienie istniejącego kodu z ADM
 
-**Stan (2026-12-14): kod i testy skopiowane i przeniesione na `DateTime`, ale bez uruchomienia `dotnet build` i `dotnet test` (nie mam jak ich uruchomić, do sprawdzenia przez użytkownika). Nie zrobione: zmiana pobierania stóp (sekcja poniżej). ADM zostaje bez zmian (tylko kopiujemy); podpięcie biblioteki i usunięcie kodu z ADM dopiero, gdy biblioteka będzie gotowa.**
+**Stan (2026-12-15): kod i testy skopiowane i przeniesione na `DateTime`, dostawcy stóp (zaszyty i z NBP) dopisani razem z testami, build i testy zielone (sprawdzone przez użytkownika). ADM zostaje bez zmian (tylko kopiujemy); podpięcie biblioteki i usunięcie kodu z ADM dopiero, gdy biblioteka będzie gotowa.**
 
-Zakres: kopiujemy z `ADM.Core/Services/Interest` pliki `StatutoryInterestMath`, `LocalInterestCalculator`, `IInterestCalculator`, `IInterestRateProvider`, `InterestRatePeriod`, `InterestCalculationInput` oraz testy `StatutoryInterestMathTests` i `LocalInterestCalculatorTests`. Źródło stóp z NBP (`IReferenceRateSource`, `NbpReferenceRateSource`, `NbpReferenceRateXmlParser`, `ReferenceRateEntry` i ich testy) też kopiujemy, patrz "Zmiana pobierania stóp". Nie kopiujemy kodu związanego z bazą i programem ADM (`InterestRateProvider`, `InterestRateUpdater`, `InterestRateMails`, encje, migracja), `InterestStartDateType`, DTO wydruków ani `InterestCalculationOutput` (wygląda na model podziału wpłaty; do sprawdzenia).
+Zakres: kopiujemy z `ADM.Core/Services/Interest` pliki `StatutoryInterestMath`, `LocalInterestCalculator`, `IInterestCalculator`, `IInterestRateProvider`, `InterestRatePeriod`, `InterestCalculationInput` oraz testy `StatutoryInterestMathTests` i `LocalInterestCalculatorTests`. Źródło stóp z NBP (`IReferenceRateSource`, `NbpReferenceRateSource`, `NbpReferenceRateXmlParser`, `ReferenceRateEntry` i ich testy) też kopiujemy, patrz "Pobieranie stóp". Nie kopiujemy kodu związanego z bazą i programem ADM (`InterestRateProvider`, `InterestRateUpdater`, `InterestRateMails`, encje, migracja), `InterestStartDateType`, DTO wydruków ani `InterestCalculationOutput` (wygląda na model podziału wpłaty; do sprawdzenia).
 
 Reguły liczenia bez zmian, wyniki co do grosza jak w ADM: odsetki od dnia po terminie do dnia wpłaty włącznie, stopa referencyjna NBP + 5,5 p.p., 365 albo 366 dni zależnie od roku, zaokrąglanie osobno dla każdej stopy (połówki w górę). Testy przenosimy 1:1 (te same przypadki i oczekiwane kwoty). Zmienia się tylko skąd biorą się stopy.
 
@@ -35,13 +36,14 @@ Decyzje:
 
 Przyjęte domyślnie (do sprzeciwu): testy na samym xunit, bez Moq i FluentAssertions (ręczny fałszywy dostawca stóp zamiast Moq), te same przypadki.
 
-**Zmiana pobierania stóp** (dopisane 2026-12-14):
+**Pobieranie stóp** (zrobione 2026-12-15, build i testy zielone):
 
-- Dziś w ADM: stopy referencyjne pobiera nocą tryb headless do bazy (`InterestRateUpdater`) i tylko od 2016 roku; liczenie czyta je z bazy przez `IInterestRateProvider`.
-- W bibliotece: stopy od początku historii udostępnianej przez NBP (w pobranym archiwum od 1998-02-26, ostatnia pozycja z 2026-03-05), bez bazy i bez procesu nocnego.
-- Stawki znane w dniu wydania wersji zaszywamy w bibliotece (jako zasób wbudowany w pakiet). Sposób odświeżania zaszytych stóp przy kolejnych wydaniach do ustalenia.
-- Przy liczeniu odsetek dochodzi parametr `bool` (nazwa do ustalenia). Gdy `true`, biblioteka pobiera stopy ze strony NBP na to jedno liczenie (bez zapisu i bez pamięci podręcznej między wywołaniami) i liczy z pobranych. Gdy `false`, używa zaszytych.
-- Z ADM bierzemy gotowe pobieranie: archiwum i plik bieżący z `static.nbp.pl`, scalanie obu, zgłaszanie rozbieżności, ścisły parser (to kod bez bazy, już w `ADM.Core`). `IInterestRateProvider` zostaje jako punkt rozszerzenia, a biblioteka dostaje dwóch wbudowanych dostawców: zaszyty i z NBP.
-- Do rozważenia: walidacja pobranych danych jak w `InterestRateUpdater` (stopa 0-25%, skok najwyżej 3 p.p., brak powtórzonych dat). Przy błędach wyjątek zamiast liczenia. Progi sprawdzone ręcznie na pobranym archiwum: największa stopa referencyjna to 24,00%, a największa zmiana między kolejnymi wpisami 2,5 p.p., więc stara historia mieści się w progach (do potwierdzenia testem na całym pliku).
-- W archiwum są dwie pary kolejnych wpisów z tą samą stopą referencyjną (2001-11-29 i 2001-12-01 oraz 2009-06-25 i 2010-01-01). Skoro zaokrąglamy osobno każdy okres o stałej stopie, trzeba zdecydować, czy takie wpisy scalać przy wczytywaniu.
-- **Pierwsza obsługiwana data (zdecydowane).** `FirstSupportedDate` ma być równe pierwszej stopie, jaką mamy w bibliotece (w pobranym archiwum 1998-02-26), a nie sztywne 2016-01-01. Do sprawdzenia przed publikacją: ADM odmawia dziś okresów sprzed 2016, bo według komentarza w jego kodzie obowiązywała wtedy inna reguła ustalania stopy. Po zmianie daty dla tamtych okresów liczymy wzorem "stopa NBP + 5,5 p.p.", który może nie odpowiadać przepisom. Testy `FirstSupportedDay_IsAllowed` i `PeriodStartingBeforeFirstSupportedDate_Throws` trzeba będzie dostosować.
+- Archiwum stóp NBP (od 1998-02-26) jest zaszyte w pakiecie jako zasób wbudowany. `EmbeddedRateProvider` czyta je i sprawdza raz. Publiczna data `EmbeddedRateProvider.VerifiedUpTo` mówi, do kiedy stopy sprawdzono z NBP; ustawiamy ją przy każdej aktualizacji zaszytych stóp.
+- `InterestCalculationInput.UseOnlineRates` (domyślnie `false`) wybiera dostawcę. Dla `false` liczymy ze stóp zaszytych, bez internetu. Dla `true` `NbpRateProvider` pobiera stopy z NBP (archiwum i plik z bieżącymi stopami, scalone przez `NbpReferenceRateSource`) i liczy z pobranych.
+- `NbpRateProvider` trzyma pobrane stopy w pamięci przez godzinę (konfigurowalne, zero wyłącza pamięć podręczną). Przy awarii NBP albo błędnych danych rzuca wyjątek; nie wraca po cichu do stóp zaszytych.
+- Walidacja stóp (zaszytych i pobranych): stopa 0-25%, zmiana najwyżej 3 p.p. między kolejnymi wpisami, brak powtórzonych dat, niepusta historia. Sprawdzone ręcznie na archiwum: największa stopa to 24,00%, a największa zmiana 2,5 p.p. (potwierdzi to test na zaszytym pliku).
+- `LocalInterestCalculator` ma konstruktor domyślny (zaszyty plus NBP), konstruktor z jednym dostawcą (używany w obu trybach) i konstruktor z dwoma dostawcami.
+- Komunikat o braku stopy nie odsyła już do aktualizacji stóp: mówi, że w dostarczonych danych brakuje stopy na dany dzień.
+- Powtórzone stopy w archiwum (2001-11-29 i 2001-12-01 oraz 2009-06-25 i 2010-01-01) nie mają znaczenia, bo są sprzed pierwszej obsługiwanej daty, więc ich nie scalamy.
+- **Pierwsza obsługiwana data (zdecydowane 2026-12-15).** `FirstSupportedDate` zostaje 2016-01-01. Do końca 2015 r. odsetki ustawowe ustalała stałą stawką Rada Ministrów rozporządzeniami (nie wzorem ze stopy NBP), więc dla wcześniejszych okresów wzór "stopa referencyjna + 5,5 p.p." dałby błędne wyniki. Obsługa okresów sprzed 2016 wymagałaby osobnej tabeli stawek z rozporządzeń.
+- Stopa obowiązująca 1.01.2016 zaczyna się jeszcze w 2015 r., więc zaszyte dane muszą zawierać wpisy sprzed 2016 (zawierają całe archiwum).

@@ -17,4 +17,13 @@
     <None Include="..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Archiwum stóp NBP zaszyte w bibliotece; nazwa zasobu jest stała, bo czyta ją EmbeddedRateProvider. -->
+    <EmbeddedResource Include="Data\stopy_procentowe_archiwum.xml" LogicalName="PolishInterest.Data.stopy_procentowe_archiwum.xml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PolishInterest.Tests" />
+  </ItemGroup>
+
 </Project>
