@@ -86,15 +86,15 @@ namespace PolishInterest.Tests
             """;
 
         [Fact]
-        public void ParseArchive_ReturnsOnlyReferenceRates_SortedByDate()
+        public void ParseArchive_ReturnsReferenceAndLombardRates_SortedByDate()
         {
             var result = NbpReferenceRateXmlParser.ParseArchive(ArchiveSample);
 
             var expected = new[]
             {
-                new ReferenceRateEntry(new DateTime(2014, 10, 9), 2.00m),
-                new ReferenceRateEntry(new DateTime(2015, 3, 5), 1.50m),
-                new ReferenceRateEntry(new DateTime(2026, 3, 5), 3.75m)
+                new ReferenceRateEntry(new DateTime(2014, 10, 9), 2.00m, 3.00m),
+                new ReferenceRateEntry(new DateTime(2015, 3, 5), 1.50m, 2.50m),
+                new ReferenceRateEntry(new DateTime(2026, 3, 5), 3.75m, 4.25m)
             };
 
             Assert.Equal(expected, result.ToArray());
@@ -113,7 +113,92 @@ namespace PolishInterest.Tests
         {
             var result = NbpReferenceRateXmlParser.ParseCurrent("\uFEFF" + CurrentSample);
 
-            Assert.Equal(new ReferenceRateEntry(new DateTime(2026, 3, 5), 3.75m), result);
+            Assert.Equal(new ReferenceRateEntry(new DateTime(2026, 3, 5), 3.75m, 4.25m), result);
+        }
+
+        [Fact]
+        public void ParseArchive_MissingLombardRate_GivesNullLombardRate()
+        {
+            const string xml = """
+                <stopy_procentowe_archiwum>
+                    <pozycje obowiazuje_od="2015-03-05">
+                        <pozycja id="ref" oprocentowanie="1,50" />
+                    </pozycje>
+                </stopy_procentowe_archiwum>
+                """;
+
+            var result = NbpReferenceRateXmlParser.ParseArchive(xml);
+
+            Assert.Equal(new ReferenceRateEntry(new DateTime(2015, 3, 5), 1.50m), Assert.Single(result));
+            Assert.Null(result[0].LombardRatePercent);
+        }
+
+        [Theory]
+        [InlineData("abc")]
+        [InlineData("")]
+        [InlineData("2,5,0")]
+        public void ParseArchive_InvalidLombardRate_Throws(string lombard)
+        {
+            string xml = $"""
+                <stopy_procentowe_archiwum>
+                    <pozycje obowiazuje_od="2015-03-05">
+                        <pozycja id="ref" oprocentowanie="1,50" />
+                        <pozycja id="lom" oprocentowanie="{lombard}" />
+                    </pozycje>
+                </stopy_procentowe_archiwum>
+                """;
+
+            Assert.Throws<FormatException>(() => NbpReferenceRateXmlParser.ParseArchive(xml));
+        }
+
+        [Fact]
+        public void ParseCurrent_MissingLombardRate_GivesNullLombardRate()
+        {
+            const string xml = """
+                <stopy_procentowe>
+                    <tabela id="stoproc">
+                        <pozycja id="ref" oprocentowanie="3,75" obowiazuje_od="2026-03-05" />
+                    </tabela>
+                </stopy_procentowe>
+                """;
+
+            var result = NbpReferenceRateXmlParser.ParseCurrent(xml);
+
+            Assert.Equal(3.75m, result.ReferenceRatePercent);
+            Assert.Null(result.LombardRatePercent);
+        }
+
+        [Fact]
+        public void ParseCurrent_LombardRateFromDifferentDate_IsIgnored()
+        {
+            // Stopa lombardowa obowiązująca od innego dnia niż referencyjna nie pasuje do tego wpisu, więc jej nie przypisujemy.
+            const string xml = """
+                <stopy_procentowe>
+                    <tabela id="stoproc">
+                        <pozycja id="ref" oprocentowanie="3,75" obowiazuje_od="2026-03-05" />
+                        <pozycja id="lom" oprocentowanie="4,50" obowiazuje_od="2025-12-04" />
+                    </tabela>
+                </stopy_procentowe>
+                """;
+
+            var result = NbpReferenceRateXmlParser.ParseCurrent(xml);
+
+            Assert.Null(result.LombardRatePercent);
+        }
+
+        [Fact]
+        public void ParseCurrent_InvalidLombardRate_Throws()
+        {
+            const string xml = """
+                <stopy_procentowe>
+                    <tabela id="stoproc">
+                        <pozycja id="ref" oprocentowanie="3,75" obowiazuje_od="2026-03-05" />
+                        <pozycja id="lom" oprocentowanie="abc" obowiazuje_od="2026-03-05" />
+                    </tabela>
+                </stopy_procentowe>
+                """;
+
+            Assert.Throws<FormatException>(() => NbpReferenceRateXmlParser.ParseCurrent(xml));
         }
 
         [Fact]

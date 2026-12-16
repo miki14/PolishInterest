@@ -199,6 +199,65 @@ namespace PolishInterest.Tests
         }
 
         [Fact]
+        public async Task GetRatesAsync_LombardRate_IsCopiedToPeriods()
+        {
+            var provider = new NbpRateProvider(new FakeSource(
+                new ReferenceRateEntry(new DateTime(2015, 3, 5), 1.5m, 2.5m),
+                new ReferenceRateEntry(new DateTime(2025, 12, 4), 4.0m)));
+
+            var result = await provider.GetRatesAsync();
+
+            Assert.Equal(
+                new[] { new InterestRatePeriod(new DateTime(2015, 3, 5), 1.5m, 2.5m), new InterestRatePeriod(new DateTime(2025, 12, 4), 4.0m) },
+                result.ToArray());
+            Assert.Equal(2.5m, result[0].LombardRatePercent);
+            Assert.Null(result[1].LombardRatePercent);
+        }
+
+        [Fact]
+        public async Task GetRatesAsync_LombardRateAndStepAtLimits_AreAccepted()
+        {
+            var provider = new NbpRateProvider(new FakeSource(
+                new ReferenceRateEntry(new DateTime(2020, 1, 1), 20m, 26m),
+                new ReferenceRateEntry(new DateTime(2020, 2, 1), 21m, 30m),
+                new ReferenceRateEntry(new DateTime(2020, 3, 1), 20m, 26m)));
+
+            var result = await provider.GetRatesAsync();
+
+            Assert.Equal(3, result.Count);
+        }
+
+        [Fact]
+        public async Task GetRatesAsync_LombardRateAboveLimit_Throws()
+        {
+            var provider = new NbpRateProvider(new FakeSource(new ReferenceRateEntry(new DateTime(2020, 1, 1), 5m, 30.01m)));
+
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => provider.GetRatesAsync());
+
+            Assert.Contains("lombardow", exception.Message);
+        }
+
+        [Fact]
+        public async Task GetRatesAsync_NegativeLombardRate_Throws()
+        {
+            var provider = new NbpRateProvider(new FakeSource(new ReferenceRateEntry(new DateTime(2020, 1, 1), 5m, -0.1m)));
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => provider.GetRatesAsync());
+        }
+
+        [Fact]
+        public async Task GetRatesAsync_LombardStepLargerThanFourPoints_Throws()
+        {
+            var provider = new NbpRateProvider(new FakeSource(
+                new ReferenceRateEntry(new DateTime(2020, 1, 1), 1.0m, 2.0m),
+                new ReferenceRateEntry(new DateTime(2020, 2, 1), 2.0m, 6.5m)));
+
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => provider.GetRatesAsync());
+
+            Assert.Contains("2020-02-01", exception.Message);
+        }
+
+        [Fact]
         public void Constructor_NegativeCacheDuration_Throws()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => new NbpRateProvider(ValidSource(), TimeSpan.FromSeconds(-1)));

@@ -284,6 +284,16 @@ namespace PolishInterest.Tests
         }
 
         [Fact]
+        public void TaxInterestType_Throws()
+        {
+            // Odsetki podatkowe liczy TaxInterestMath (inne zasady dni i zaokrąglania), więc ta metoda ich nie obsługuje.
+            var rates = Rates(Rate(2021, 1, 1, 0.1m));
+
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => StatutoryInterestMath.Calculate(1000m, new DateTime(2021, 1, 10), new DateTime(2021, 2, 9), rates, InterestType.TaxBasic));
+        }
+
+        [Fact]
         public void UnknownInterestType_Throws()
         {
             var rates = Rates(Rate(2021, 1, 1, 0.1m));

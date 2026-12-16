@@ -4,12 +4,14 @@ Zrobione punkty są usuwane z listy (historia w gicie); poniżej zostaje tylko t
 Legenda: `[ ]` czeka na kolejną iterację, `[x]` zrobione (przy porządkowaniu listy usuwamy je bez zmiany numeracji, więc w numeracji punktów i podpunktów są luki; historia w gicie), `[-]` zamierzone / rozwiązywane inaczej (nie ruszamy).
 Zasada: zmiany duże lub ryzykowne najpierw rozpisujemy w planie i dopiero po akceptacji wprowadzamy.
 
+Kod, zmienne itp. piszemy po angielsku. Komentarze w kodzie, dokumentację, commity itp. po polsku.
+
 Uwaga: Nie umieszczać w kodzie odwołań do punktów z tego pliku, ponieważ zamknięte punkty są podczas czyszczenia usuwane.
 
 ## Lista zmian
 
 - [x] **3a. Odsetki ustawowe kapitałowe i maksymalne** (`InterestType`: ustawowe za opóźnienie, ustawowe kapitałowe, maksymalne kapitałowe, maksymalne za opóźnienie; ten sam silnik; zrobione 2026-12-16, testy i README dopisane, build i testy zielone, sprawdzone przez użytkownika)
-- [ ] **3b. Odsetki podatkowe** (wymagają stopy lombardowej `lom` z XML i osobnych zasad liczenia; plan zatwierdzony 2026-12-16 w sekcji "3. Inne typy odsetek", realizacja później)
+- [x] **3b. Odsetki podatkowe** (`TaxBasic`, `TaxReduced`, `TaxIncreased`; stopa lombardowa `lom` z XML, osobna arytmetyka `TaxInterestMath`; zrobione 2026-12-16, testy i README dopisane, `dotnet build` i `dotnet test` do uruchomienia przez użytkownika)
 - [ ] **4. Odsetki w transakcjach handlowych** (liczone w półroczach; do sprawdzenia w ustawie o terminach zapłaty w transakcjach handlowych: dodatek do stopy referencyjnej w czasie, z którego dnia bierzemy stopę dla danego półrocza; wymaga innego silnika niż odcinki wg dat zmian stóp, więc osobnego planu)
 - [ ] **20. Publikacja na NuGet** (przed publikacją: sekcja "Użycie" w README, metadane w csproj: licencja, autorzy, adres repozytorium; `dotnet build` i `dotnet test` muszą przejść)
 - [ ] **21. Automat aktualizacji zaszytych stóp** (zadanie w GitHub Actions uruchamiane codziennie: pobiera pliki NBP, porównuje z zaszytym archiwum, a przy różnicy podmienia plik (kopia bez zmian), ustawia `EmbeddedRateProvider.VerifiedUpTo` na dzień sprawdzenia, uruchamia testy i publikuje nową wersję poprawkową na NuGet; do rozważenia: daty wejścia w życie w pliku to czwartki, więc być może NBP ogłasza stopę dzień wcześniej i da się wydać paczkę przed jej wejściem w życie; opisać w README, że użytkownicy mogą używać wersji pływającej w `PackageReference` albo Dependabota)
@@ -20,11 +22,11 @@ Uwaga: Nie umieszczać w kodzie odwołań do punktów z tego pliku, ponieważ za
 
 ### 3. Inne typy odsetek
 
-**Stan (2026-12-16): 3a zrobione (kod, testy i README), build i testy zielone (sprawdzone przez użytkownika). Plan 3b zatwierdzony, ale jeszcze nie realizowany. Transakcje handlowe wydzielone do osobnego punktu 4.**
+**Stan (2026-12-16): 3a zrobione, build i testy zielone (sprawdzone przez użytkownika). 3b zrobione (kod, testy i README), czeka na potwierdzenie `dotnet build` i `dotnet test`. Transakcje handlowe wydzielone do osobnego punktu 4.**
 
 **3a (zrobione).** Nowy publiczny `enum InterestType` (domyślnie `StatutoryDelay`) i właściwość `InterestCalculationInput.InterestType`. Stopa roczna to `(stopa referencyjna + dodatek) × mnożnik`: za opóźnienie dodatek 5,5 p.p., kapitałowe 3,5 p.p., maksymalne mnożnik 2 (art. 359 § 2 i 2¹ oraz art. 481 § 2 i 2¹ KC). `StatutoryInterestMath.Calculate` ma przeciążenie z rodzajem, stara sygnatura deleguje do niego z `StatutoryDelay`, więc dotychczasowe wyniki się nie zmieniają. Dni (365/366), zaokrąglanie osobno dla każdej stopy i zakres od 2016-01-01 bez zmian. Dla maksymalnych przyjęto obie odmiany (kapitałowe i za opóźnienie).
 
-**3b (plan zatwierdzony 2026-12-16, do realizacji później): odsetki podatkowe (Ordynacja podatkowa).** Ustalenia z przepisów, które różnią się od pierwotnego założenia ("dwukrotność lombardowej"):
+**3b (zrobione 2026-12-16): odsetki podatkowe (Ordynacja podatkowa).** Ustalenia z przepisów, które różnią się od pierwotnego założenia ("dwukrotność lombardowej"):
 
 - Stawka podstawowa (art. 56 § 1 OP) to 200% podstawowej stopy lombardowej NBP plus 2 p.p., nie mniej niż 8% (przy obecnej lombardowej 4,25% daje to 10,5%). Obniżona (art. 56a) to 50%, a podwyższona (art. 56b, tylko VAT i akcyza) to 150% stawki podstawowej; minimum 8% dotyczy stawki podstawowej, nie obniżonej. Stawka zmienia się od dnia zmiany stopy lombardowej (art. 56c).
 - Wzór z rozporządzenia Ministra Finansów z 22.08.2005: `kwota × dni × stawka / 365`, **zawsze 365, także w roku przestępnym** (w odsetkach cywilnych dzielimy przez 366). Przy zmianie stawki liczymy odrębnie za każdy okres, a **zaokrąglamy dopiero sumę, do pełnych złotych** (art. 63 § 1 OP: końcówki poniżej 50 groszy pomijamy, od 50 groszy podwyższamy). Odsetki cywilne zaokrąglamy do groszy osobno dla każdej stopy.

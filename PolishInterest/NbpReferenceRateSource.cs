@@ -45,6 +45,8 @@ namespace PolishInterest
         /// Łączy historię z archiwum z bieżącą stopą. Bieżąca stopa nowsza niż ostatnia w archiwum jest dopisywana;
         /// bieżąca stopa starsza niż ostatnia w archiwum jest pomijana (plik bieżący jest nieaktualny);
         /// bieżąca stopa z tą samą datą co ostatnia w archiwum musi mieć tę samą wartość, inaczej to błąd.
+        /// To samo dotyczy stopy lombardowej, gdy znamy ją po obu stronach; jeśli wpis z archiwum jej nie ma, a bieżący plik
+        /// ją podaje, dopisujemy ją do wpisu z archiwum.
         /// </summary>
         /// <exception cref="InvalidOperationException">Pliki NBP podają różne stopy dla tej samej daty.</exception>
         public static IReadOnlyList<ReferenceRateEntry> Merge(IReadOnlyList<ReferenceRateEntry> archive, ReferenceRateEntry current)
@@ -60,6 +62,20 @@ namespace PolishInterest
                     throw new InvalidOperationException(
                         $"Pliki NBP podają różne stopy referencyjne od {current.ValidFrom:yyyy-MM-dd}: " +
                         $"archiwum {sameDate.ReferenceRatePercent}%, plik bieżący {current.ReferenceRatePercent}%.");
+                }
+
+                if (sameDate.LombardRatePercent.HasValue && current.LombardRatePercent.HasValue
+                    && sameDate.LombardRatePercent.Value != current.LombardRatePercent.Value)
+                {
+                    throw new InvalidOperationException(
+                        $"Pliki NBP podają różne stopy lombardowe od {current.ValidFrom:yyyy-MM-dd}: " +
+                        $"archiwum {sameDate.LombardRatePercent}%, plik bieżący {current.LombardRatePercent}%.");
+                }
+
+                if (!sameDate.LombardRatePercent.HasValue && current.LombardRatePercent.HasValue)
+                {
+                    merged[merged.IndexOf(sameDate)] = new ReferenceRateEntry(
+                        sameDate.ValidFrom, sameDate.ReferenceRatePercent, current.LombardRatePercent);
                 }
 
                 return merged;

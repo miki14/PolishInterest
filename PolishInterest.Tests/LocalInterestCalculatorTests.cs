@@ -296,5 +296,62 @@ namespace PolishInterest.Tests
 
             Assert.Equal(expectedCents / 100m, result);
         }
+
+        // Odsetki podatkowe: liczone ze stopy lombardowej, w pełnych złotych, zawsze przy 365 dniach w roku.
+        // Termin 6.02.2016 to sobota: w prawie podatkowym przesuwa się na poniedziałek 8.02 także w 2016 r.
+
+        private static InterestCalculationInput TaxInput(InterestType type, bool shift) => new InterestCalculationInput
+        {
+            Amount = 100000m,
+            DateStart = new DateTime(2016, 2, 6),
+            DateEnd = new DateTime(2016, 3, 8),
+            InterestType = type,
+            ShiftDeadlineForHolidays = shift
+        };
+
+        [Fact]
+        public async Task CalculateInterestAsync_TaxInterest_ShiftsSaturdayDeadlineIn2016()
+        {
+            // Odsetki za 9.02-8.03 (29 dni): 100000 × 8% × 29 / 365 = 635,6 -> 636.
+            var provider = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2015, 3, 5), 1.5m, 2.5m));
+            var calculator = new LocalInterestCalculator(provider);
+
+            var result = await calculator.CalculateInterestAsync(TaxInput(InterestType.TaxBasic, shift: true));
+
+            Assert.Equal(636m, result);
+        }
+
+        [Fact]
+        public async Task CalculateInterestAsync_TaxInterest_ShiftDisabled_CountsFromLiteralDeadline()
+        {
+            // 31 dni: 100000 × 8% × 31 / 365 = 679,45 -> 679.
+            var provider = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2015, 3, 5), 1.5m, 2.5m));
+            var calculator = new LocalInterestCalculator(provider);
+
+            var result = await calculator.CalculateInterestAsync(TaxInput(InterestType.TaxBasic, shift: false));
+
+            Assert.Equal(679m, result);
+        }
+
+        [Fact]
+        public async Task CalculateInterestAsync_CivilInterest_DoesNotShiftSaturdayIn2016()
+        {
+            // W prawie cywilnym sobota przesuwa termin dopiero od 2017 r.: 31 dni, 100000 × 7% × 31 / 366 = 592,90.
+            var provider = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2015, 3, 5), 1.5m, 2.5m));
+            var calculator = new LocalInterestCalculator(provider);
+
+            var result = await calculator.CalculateInterestAsync(TaxInput(InterestType.StatutoryDelay, shift: true));
+
+            Assert.Equal(592.90m, result);
+        }
+
+        [Fact]
+        public async Task CalculateInterestAsync_TaxInterest_RatesWithoutLombard_ThrowsBusinessException()
+        {
+            var provider = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2015, 3, 5), 1.5m));
+            var calculator = new LocalInterestCalculator(provider);
+
+            await Assert.ThrowsAsync<BusinessException>(() => calculator.CalculateInterestAsync(TaxInput(InterestType.TaxBasic, shift: true)));
+        }
     }
 }

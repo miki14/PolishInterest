@@ -69,14 +69,21 @@ namespace PolishInterest
         /// Czy dzień przesuwa koniec terminu: święto ustawowo wolne od pracy, niedziela albo (od 1 stycznia 2017 r.) sobota.
         /// Godziny w dacie są ignorowane.
         /// </summary>
-        public static bool IsNonBusinessDay(DateTime date)
+        public static bool IsNonBusinessDay(DateTime date) => IsNonBusinessDay(date, saturdayAlwaysNonBusiness: false);
+
+        /// <summary>
+        /// Jak <see cref="IsNonBusinessDay(DateTime)"/>, ale z możliwością uznania każdej soboty za dzień wolny, także przed 2017 r.
+        /// Tak jest w prawie podatkowym (art. 12 § 5 Ordynacji podatkowej), gdzie sobota przesuwała termin również w 2016 r.
+        /// </summary>
+        /// <param name="saturdayAlwaysNonBusiness"><c>true</c>: sobota jest dniem wolnym w każdym roku; <c>false</c>: dopiero od 1 stycznia 2017 r.</param>
+        public static bool IsNonBusinessDay(DateTime date, bool saturdayAlwaysNonBusiness)
         {
             DateTime day = date.Date;
 
             if (day.DayOfWeek == DayOfWeek.Sunday)
                 return true;
 
-            if (day.DayOfWeek == DayOfWeek.Saturday && day >= SaturdayRuleStartDate)
+            if (day.DayOfWeek == DayOfWeek.Saturday && (saturdayAlwaysNonBusiness || day >= SaturdayRuleStartDate))
                 return true;
 
             return IsPublicHoliday(day);
@@ -87,11 +94,17 @@ namespace PolishInterest
         /// wolnym (także gdy dni wolne następują po sobie, np. 24-28 grudnia 2025 r. daje poniedziałek 29 grudnia).
         /// Godziny w dacie są ignorowane (zwracana jest sama data).
         /// </summary>
-        public static DateTime ShiftToNextBusinessDay(DateTime date)
+        public static DateTime ShiftToNextBusinessDay(DateTime date) => ShiftToNextBusinessDay(date, saturdayAlwaysNonBusiness: false);
+
+        /// <summary>
+        /// Jak <see cref="ShiftToNextBusinessDay(DateTime)"/>, ale z możliwością uznania każdej soboty za dzień wolny, także przed 2017 r.
+        /// (zobacz <see cref="IsNonBusinessDay(DateTime, bool)"/>).
+        /// </summary>
+        public static DateTime ShiftToNextBusinessDay(DateTime date, bool saturdayAlwaysNonBusiness)
         {
             DateTime day = date.Date;
 
-            while (IsNonBusinessDay(day))
+            while (IsNonBusinessDay(day, saturdayAlwaysNonBusiness))
                 day = day.AddDays(1);
 
             return day;

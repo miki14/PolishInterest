@@ -103,6 +103,22 @@ namespace PolishInterest.Tests
         }
 
         [Fact]
+        public void IsNonBusinessDay_SaturdayAlwaysNonBusiness_AppliesBefore2017()
+        {
+            // W prawie podatkowym sobota przesuwa termin w każdym roku (druga wersja metody z parametrem).
+            Assert.True(PolishHolidays.IsNonBusinessDay(new DateTime(2016, 2, 6), saturdayAlwaysNonBusiness: true));
+            Assert.False(PolishHolidays.IsNonBusinessDay(new DateTime(2016, 2, 6), saturdayAlwaysNonBusiness: false));
+            Assert.True(PolishHolidays.IsNonBusinessDay(new DateTime(2017, 2, 4), saturdayAlwaysNonBusiness: false));
+        }
+
+        [Fact]
+        public void ShiftToNextBusinessDay_Saturday2016_SaturdayAlwaysNonBusiness_MovesToMonday()
+        {
+            Assert.Equal(new DateTime(2016, 2, 8), PolishHolidays.ShiftToNextBusinessDay(new DateTime(2016, 2, 6), saturdayAlwaysNonBusiness: true));
+            Assert.Equal(new DateTime(2016, 2, 6), PolishHolidays.ShiftToNextBusinessDay(new DateTime(2016, 2, 6), saturdayAlwaysNonBusiness: false));
+        }
+
+        [Fact]
         public void IsNonBusinessDay_OrdinaryWeekday_IsBusinessDay()
         {
             Assert.False(PolishHolidays.IsNonBusinessDay(new DateTime(2024, 3, 12)));

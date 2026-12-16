@@ -40,6 +40,46 @@ namespace PolishInterest.Tests
         }
 
         [Fact]
+        public async Task GetRatesAsync_EveryEntryHasLombardRate()
+        {
+            var rates = await new EmbeddedRateProvider().GetRatesAsync();
+
+            Assert.All(rates, rate => Assert.True(rate.LombardRatePercent.HasValue, $"Wpis {rate.ValidFrom:yyyy-MM-dd} nie ma stopy lombardowej."));
+        }
+
+        [Fact]
+        public async Task GetRatesAsync_LombardRates_MatchKnownValues()
+        {
+            var rates = await new EmbeddedRateProvider().GetRatesAsync();
+
+            Assert.Equal(27m, rates[0].LombardRatePercent);
+            Assert.Equal(2.5m, rates.Last(x => x.ValidFrom <= StatutoryInterestMath.FirstSupportedDate).LombardRatePercent);
+            Assert.Equal(4.25m, rates.Last(x => x.ValidFrom <= new DateTime(2026, 3, 5)).LombardRatePercent);
+        }
+
+        [Fact]
+        public async Task TaxInterest_FirstDaysOf2016_UsesEmbeddedRatesAndMinimumRate()
+        {
+            // Lombardowa 2,5% daje 7%, więc obowiązuje minimum 8%: 100000 × 8% × 30 / 365 = 657,53 -> 658.
+            var rates = await new EmbeddedRateProvider().GetRatesAsync();
+
+            var result = TaxInterestMath.Calculate(100000m, new DateTime(2015, 12, 31), new DateTime(2016, 1, 30), rates, InterestType.TaxBasic);
+
+            Assert.Equal(658m, result);
+        }
+
+        [Fact]
+        public async Task TaxInterest_AcrossLombardRateChange_UsesEmbeddedRates()
+        {
+            // Lombardowa 4,50% do 4.03.2026 (stawka 11%, 63 dni) i 4,25% od 5.03.2026 (10,5%, 21 dni), kwota 1074: 20,39 + 6,49 = 26,88 -> 27.
+            var rates = await new EmbeddedRateProvider().GetRatesAsync();
+
+            var result = TaxInterestMath.Calculate(1074m, new DateTime(2025, 12, 31), new DateTime(2026, 3, 25), rates, InterestType.TaxBasic);
+
+            Assert.Equal(27m, result);
+        }
+
+        [Fact]
         public async Task GetRatesAsync_CalledTwice_ReturnsSameList()
         {
             var provider = new EmbeddedRateProvider();

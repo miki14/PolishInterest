@@ -12,11 +12,13 @@ namespace PolishInterest
     /// Czyta pliki XML z podstawowymi stopami procentowymi NBP (static.nbp.pl/dane/stopy):
     /// archiwum z całą historią (<c>stopy_procentowe_archiwum.xml</c>) i plik z bieżącymi stopami (<c>stopy_procentowe.xml</c>).
     /// Parser jest ścisły: brak stopy referencyjnej, zła data albo zły format liczby to <see cref="FormatException"/>,
-    /// a nie pominięty wpis - lepiej zgłosić problem niż cicho zgubić stopę.
+    /// a nie pominięty wpis - lepiej zgłosić problem niż cicho zgubić stopę. Oprócz stopy referencyjnej czyta też podstawową
+    /// stopę lombardową (<c>lom</c>); jej brak nie jest błędem (wpis dostaje wtedy <c>null</c>), ale zły format już tak.
     /// </summary>
     public static class NbpReferenceRateXmlParser
     {
         private const string ReferenceRateId = "ref";
+        private const string LombardRateId = "lom";
 
         /// <summary>Wszystkie stopy referencyjne z archiwum, posortowane rosnąco po dacie.</summary>
         public static IReadOnlyList<ReferenceRateEntry> ParseArchive(string xml)
@@ -32,13 +34,19 @@ namespace PolishInterest
                     ?? throw new FormatException(
                         $"W archiwum NBP brak stopy referencyjnej dla pozycji obowiązującej od {RequiredAttribute(group, "obowiazuje_od")}.");
 
-                entries.Add(new ReferenceRateEntry(validFrom, ParsePercent(RequiredAttribute(reference, "oprocentowanie"))));
+                XElement? lombard = group.Elements("pozycja").SingleOrDefault(x => (string?)x.Attribute("id") == LombardRateId);
+                decimal? lombardRate = lombard == null ? (decimal?)null : ParsePercent(RequiredAttribute(lombard, "oprocentowanie"));
+
+                entries.Add(new ReferenceRateEntry(validFrom, ParsePercent(RequiredAttribute(reference, "oprocentowanie")), lombardRate));
             }
 
             return entries.OrderBy(x => x.ValidFrom).ToList();
         }
 
-        /// <summary>Bieżąca stopa referencyjna z pliku z aktualnymi stopami.</summary>
+        /// <summary>
+        /// Bieżąca stopa referencyjna z pliku z aktualnymi stopami razem ze stopą lombardową. Stopę lombardową bierzemy tylko wtedy,
+        /// gdy obowiązuje od tego samego dnia co stopa referencyjna (NBP zmienia je razem); inaczej wpis ma <c>null</c> zamiast lombardowej.
+        /// </summary>
         public static ReferenceRateEntry ParseCurrent(string xml)
         {
             XElement root = LoadRoot(xml, "stopy_procentowe");
@@ -46,9 +54,15 @@ namespace PolishInterest
             XElement reference = root.Descendants("pozycja").SingleOrDefault(x => (string?)x.Attribute("id") == ReferenceRateId)
                 ?? throw new FormatException("W pliku z bieżącymi stopami NBP brak stopy referencyjnej.");
 
-            return new ReferenceRateEntry(
-                ParseDate(RequiredAttribute(reference, "obowiazuje_od")),
-                ParsePercent(RequiredAttribute(reference, "oprocentowanie")));
+            DateTime validFrom = ParseDate(RequiredAttribute(reference, "obowiazuje_od"));
+
+            XElement? lombard = root.Descendants("pozycja").SingleOrDefault(x => (string?)x.Attribute("id") == LombardRateId);
+            decimal? lombardRate = null;
+
+            if (lombard != null && ParseDate(RequiredAttribute(lombard, "obowiazuje_od")) == validFrom)
+                lombardRate = ParsePercent(RequiredAttribute(lombard, "oprocentowanie"));
+
+            return new ReferenceRateEntry(validFrom, ParsePercent(RequiredAttribute(reference, "oprocentowanie")), lombardRate);
         }
 
         private static XElement LoadRoot(string xml, string expectedRootName)

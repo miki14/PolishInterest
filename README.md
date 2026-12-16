@@ -1,5 +1,5 @@
 # PolishInterest
-Biblioteka .NET do liczenia odsetek zgodnie z polskimi przepisami. Obecnie liczy odsetki ustawowe i maksymalne z Kodeksu cywilnego (domyślnie ustawowe za opóźnienie, art. 481 KC) na podstawie historii stóp referencyjnych NBP. Działa bez internetu (stopy są zaszyte w bibliotece), a na żądanie może pobrać aktualne stopy z NBP.
+Biblioteka .NET do liczenia odsetek zgodnie z polskimi przepisami. Obecnie liczy odsetki ustawowe i maksymalne z Kodeksu cywilnego (domyślnie ustawowe za opóźnienie, art. 481 KC) na podstawie historii stóp referencyjnych NBP oraz odsetki za zwłokę od zaległości podatkowych (Ordynacja podatkowa) na podstawie stopy lombardowej NBP. Działa bez internetu (stopy są zaszyte w bibliotece), a na żądanie może pobrać aktualne stopy z NBP.
 
 ## Użycie
 
@@ -21,7 +21,45 @@ var input = new InterestCalculationInput
 decimal interest = await calculator.CalculateInterestAsync(input);
 ```
 
-Wynik to kwota odsetek zaokrąglona do groszy. Godziny w datach są ignorowane (liczy się sama data).
+Wynik to kwota odsetek zaokrąglona do groszy (dla odsetek podatkowych: do pełnych złotych). Godziny w datach są ignorowane (liczy się sama data).
+
+### Przykłady dla poszczególnych rodzajów odsetek
+
+Ten sam kalkulator liczy wszystkie rodzaje; zmienia się tylko `InterestType`.
+
+Odsetki ustawowe za opóźnienie (Kodeks cywilny, wynik w groszach):
+
+```csharp
+var calculator = new LocalInterestCalculator();
+
+var statutory = new InterestCalculationInput
+{
+    Amount = 1000m,
+    DateStart = new DateTime(2024, 1, 10),
+    DateEnd = new DateTime(2024, 2, 9),
+    InterestType = InterestType.StatutoryDelay // można pominąć, to wartość domyślna
+};
+
+decimal interest = await calculator.CalculateInterestAsync(statutory); // np. 4,60
+```
+
+Pozostałe odsetki z Kodeksu cywilnego to `StatutoryCapital`, `MaximumCapital` i `MaximumDelay`.
+
+Odsetki podatkowe (Ordynacja podatkowa, wynik w pełnych złotych):
+
+```csharp
+var tax = new InterestCalculationInput
+{
+    Amount = 100000m,
+    DateStart = new DateTime(2024, 1, 10),
+    DateEnd = new DateTime(2024, 2, 9),
+    InterestType = InterestType.TaxBasic // albo TaxReduced / TaxIncreased
+};
+
+decimal taxInterest = await calculator.CalculateInterestAsync(tax); // pełne złote
+```
+
+Odsetki w transakcjach handlowych (ustawa o terminach zapłaty w transakcjach handlowych) nie są jeszcze obsługiwane: liczy się je inaczej (stopa ustalana na półrocza), więc wymagają osobnego silnika i na razie nie ma dla nich wartości `InterestType`.
 
 ### Co dzieje się podczas wywołania
 
@@ -32,7 +70,7 @@ Wynik to kwota odsetek zaokrąglona do groszy. Godziny w datach są ignorowane (
 3. Jeśli termin płatności (po ewentualnym przesunięciu) nie jest wcześniejszy niż dzień wpłaty (wpłata w terminie), zwraca `0` i w ogóle nie odpytuje źródła stóp.
 4. Wybiera dostawcę stóp: `EmbeddedRateProvider` (stopy zaszyte), a gdy `UseOnlineRates = true`, `NbpRateProvider` (stopy z NBP).
 5. Pobiera od dostawcy całą historię stóp (`IInterestRateProvider.GetRatesAsync`).
-6. Przekazuje kwotę, daty, stopy i rodzaj odsetek do `StatutoryInterestMath.Calculate`, czyli czystej arytmetyki odsetek (bez bazy i bez zależności). Dzieli ona okres na odcinki w dniach zmiany stopy i na granicy lat, liczy odsetki z podziałem na 365 lub 366 dni, zaokrągla osobno każdy okres o stałej stopie i sumuje (szczegóły w sekcji "Zasady obliczeń").
+6. Przekazuje kwotę, daty, stopy i rodzaj odsetek do czystej arytmetyki odsetek (bez bazy i bez zależności): `StatutoryInterestMath.Calculate` dla odsetek z Kodeksu cywilnego albo `TaxInterestMath.Calculate` dla odsetek podatkowych. Dzieli ona okres na odcinki w dniach zmiany stopy i na granicy lat, liczy odsetki z podziałem na 365 lub 366 dni, zaokrągla osobno każdy okres o stałej stopie i sumuje (szczegóły w sekcji "Zasady obliczeń").
 
 `StatutoryInterestMath.Calculate(amount, dateStart, dateEnd, rates, interestType)` (przeciążenie bez rodzaju liczy odsetki ustawowe za opóźnienie) jest publiczna, więc można jej użyć bezpośrednio, jeśli stopy masz już w pamięci.
 
@@ -47,12 +85,13 @@ Wynik to kwota odsetek zaokrąglona do groszy. Godziny w datach są ignorowane (
 ### Błędy
 
 - `BusinessException` - okres zaczyna się przed 1 stycznia 2016 r. albo w dostarczonych danych brakuje stopy na któryś dzień okresu.
-- `InvalidOperationException` - dane o stopach są niewiarygodne (stopa poza zakresem 0-25%, zmiana o więcej niż 3 p.p. między kolejnymi wpisami, powtórzona data, pusta historia).
+- `InvalidOperationException` - dane o stopach są niewiarygodne (stopa poza zakresem 0-25%, zmiana o więcej niż 3 p.p. między kolejnymi wpisami, powtórzona data, pusta historia; stopa lombardowa poza zakresem 0-30% albo zmiana o więcej niż 4 p.p.).
+- `BusinessException` dla odsetek podatkowych także wtedy, gdy w stopach brakuje stopy lombardowej na któryś dzień okresu.
 - Przy `UseOnlineRates = true` awaria NBP kończy się wyjątkiem; biblioteka nie wraca po cichu do stóp zaszytych.
 
 ## Rodzaje odsetek
 
-Rodzaj wybiera `InterestCalculationInput.InterestType`. Wszystkie rodzaje liczą się od stopy referencyjnej NBP, a różnią się stałym dodatkiem do niej i mnożnikiem:
+Rodzaj wybiera `InterestCalculationInput.InterestType`. Odsetki z Kodeksu cywilnego liczą się od stopy referencyjnej NBP i różnią się stałym dodatkiem do niej oraz mnożnikiem; odsetki podatkowe liczą się od stopy lombardowej NBP (zobacz sekcję "Odsetki podatkowe"):
 
 | `InterestType` | Stopa roczna | Podstawa |
 |---|---|---|
@@ -60,8 +99,11 @@ Rodzaj wybiera `InterestCalculationInput.InterestType`. Wszystkie rodzaje liczą
 | `StatutoryCapital` | stopa referencyjna + 3,5 p.p. | odsetki ustawowe (kapitałowe), art. 359 § 2 KC |
 | `MaximumCapital` | 2 × (stopa referencyjna + 3,5 p.p.) | odsetki maksymalne, art. 359 § 2¹ KC |
 | `MaximumDelay` | 2 × (stopa referencyjna + 5,5 p.p.) | odsetki maksymalne za opóźnienie, art. 481 § 2¹ KC |
+| `TaxBasic` | 200% stopy lombardowej + 2 p.p., nie mniej niż 8% | odsetki za zwłokę od zaległości podatkowej, art. 56 OP |
+| `TaxReduced` | 50% stopy podstawowej (`TaxBasic`) | stawka obniżona, art. 56a OP |
+| `TaxIncreased` | 150% stopy podstawowej (`TaxBasic`) | stawka podwyższona (VAT i akcyza), art. 56b OP |
 
-Pozostałe zasady (dni, przesuwanie terminu, zaokrąglanie) są takie same dla wszystkich rodzajów.
+Rodzaje z Kodeksu cywilnego mają wspólne zasady dni, przesuwania terminu i zaokrąglania; odsetki podatkowe liczą się inaczej (zobacz niżej).
 
 ## Zasady obliczeń
 
@@ -71,7 +113,19 @@ Pozostałe zasady (dni, przesuwanie terminu, zaokrąglanie) są takie same dla w
 - Termin płatności, który wypada w dzień wolny od pracy, przesuwamy na następny dzień roboczy (art. 115 KC), chyba że wyłączono `ShiftDeadlineForHolidays`; szczegóły w sekcji "Przesuwanie terminu płatności"
 - Zaokrąglenie do groszy osobno dla każdego okresu o stałej stopie (połówki w górę), a dopiero potem sumowanie
 
-Biblioteka nie zawiera jeszcze odrębnych zasad dla zaległości podatkowych.
+## Odsetki podatkowe
+
+Rodzaje `TaxBasic`, `TaxReduced` i `TaxIncreased` liczą odsetki za zwłokę od zaległości podatkowych (`TaxInterestMath`):
+
+- stopa podstawowa to 200% podstawowej stopy lombardowej NBP + 2 p.p., ale nie mniej niż 8% w skali roku; stawka obniżona to 50%, a podwyższona 150% stopy podstawowej,
+- stopa zmienia się od dnia zmiany stopy lombardowej, a odsetki liczymy osobno dla każdego okresu o stałej stopie: kwota × stopa × liczba dni / 365,
+- rok zawsze liczy się jako 365 dni, także przestępny (inaczej niż w odsetkach cywilnych),
+- odsetki liczymy za dni od następnego po terminie do dnia zapłaty włącznie,
+- suma odsetek za wszystkie okresy jest zaokrąglana raz, do pełnych złotych: końcówki poniżej 50 groszy odrzucamy, a 50 groszy i więcej zaokrąglamy w górę (art. 63 § 1 OP); wynik jest więc w pełnych złotych, nie w groszach,
+- termin płatności w sobotę lub inny dzień wolny przesuwa się na następny dzień roboczy we wszystkich latach (art. 12 § 5 OP), także w 2016 r., gdy w prawie cywilnym sobota jeszcze terminu nie przesuwała,
+- potrzebna jest stopa lombardowa na każdy dzień okresu; zaszyte archiwum ją zawiera, a przy własnym dostawcy stóp brak stopy lombardowej kończy się `BusinessException`.
+
+Poza zakresem biblioteki: próg, poniżej którego odsetek się nie nalicza (art. 54 OP, powiązany z opłatą pocztową), warunki stosowania stawki obniżonej i podwyższonej (wybiera je wywołujący), odsetki od zaliczek i opłata prolongacyjna.
 
 ## Przesuwanie terminu płatności
 
@@ -86,7 +140,7 @@ Za dzień wolny uznajemy (klasa `PolishHolidays`, liczona w kodzie, bez internet
 Gdy dni wolne następują po sobie, termin przesuwa się za cały ciąg, np. termin 24.12.2025 daje poniedziałek 29.12.2025.
 
 Przesuwanie jest domyślnie włączone. Żeby liczyć odsetki od terminu podanego dosłownie, ustaw `InterestCalculationInput.ShiftDeadlineForHolidays = false`.
-`PolishHolidays` jest publiczna, więc można jej użyć osobno: `IsPublicHoliday`, `IsNonBusinessDay`, `ShiftToNextBusinessDay`, `GetEasterSunday`.
+`PolishHolidays` jest publiczna, więc można jej użyć osobno: `IsPublicHoliday`, `IsNonBusinessDay`, `ShiftToNextBusinessDay`, `GetEasterSunday`. Przeciążenia `IsNonBusinessDay` i `ShiftToNextBusinessDay` z parametrem `saturdayAlwaysNonBusiness: true` traktują sobotę jako dzień wolny we wszystkich latach (tak jak w prawie podatkowym); używa ich liczenie odsetek podatkowych.
 
 ## Stopy procentowe NBP
 
@@ -103,11 +157,12 @@ Pobrane stopy są trzymane w pamięci przez godzinę (pamięć należy do instan
 
 - `IInterestCalculator` / `LocalInterestCalculator` - punkt wejścia, liczenie odsetek dla jednej kwoty i okresu.
 - `InterestCalculationInput` - dane wejściowe (kwota, daty, `InterestType`, `UseOnlineRates`, `ShiftDeadlineForHolidays`).
-- `InterestType` - rodzaj odsetek (ustawowe za opóźnienie, ustawowe kapitałowe, maksymalne kapitałowe, maksymalne za opóźnienie).
+- `InterestType` - rodzaj odsetek (ustawowe za opóźnienie, ustawowe kapitałowe, maksymalne kapitałowe, maksymalne za opóźnienie, podatkowe: podstawowe, obniżone, podwyższone).
 - `StatutoryInterestMath` - arytmetyka odsetek ustawowych i maksymalnych.
+- `TaxInterestMath` - arytmetyka odsetek podatkowych.
 - `PolishHolidays` - polskie dni wolne od pracy i przesuwanie terminu na następny dzień roboczy.
 - `IInterestRateProvider` - źródło historii stóp; implementacje: `EmbeddedRateProvider` (zaszyte archiwum) i `NbpRateProvider` (NBP, z pamięcią podręczną).
-- `InterestRatePeriod` - stopa referencyjna obowiązująca od danego dnia.
+- `InterestRatePeriod` - stopa referencyjna (i opcjonalnie lombardowa) obowiązująca od danego dnia.
 - `IReferenceRateSource`, `NbpReferenceRateSource`, `NbpReferenceRateXmlParser` - pobieranie i parsowanie plików NBP.
 - `RateHistory` - sprawdzanie wiarygodności stóp (wewnętrzne).
 - `BusinessException` - błędy wynikające z danych (np. brak stopy).
