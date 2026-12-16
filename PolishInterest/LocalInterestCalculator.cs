@@ -8,33 +8,47 @@ namespace PolishInterest
     /// Implementacja <see cref="IInterestCalculator"/> licząca lokalnie odsetki wskazanego rodzaju
     /// (<see cref="InterestCalculationInput.InterestType"/>, domyślnie odsetki ustawowe za opóźnienie), na podstawie
     /// historii stóp NBP: referencyjnej (odsetki z Kodeksu cywilnego) albo lombardowej (odsetki podatkowe). Domyślnie stopy pochodzą z archiwum zaszytego w bibliotece
-    /// (<see cref="EmbeddedRateProvider"/>, bez internetu); gdy <see cref="InterestCalculationInput.UseOnlineRates"/> jest
-    /// ustawione, pobierane są z NBP (<see cref="NbpRateProvider"/>). Odsetki podatkowe liczy
+    /// (<see cref="EmbeddedRateProvider"/>, bez internetu); gdy <see cref="LocalInterestCalculatorOptions.UseOnlineRates"/> jest
+    /// ustawione przy tworzeniu kalkulatora, pobierane są z NBP (<see cref="NbpRateProvider"/>). Odsetki podatkowe liczy
     /// <see cref="TaxInterestMath"/>, a pozostałe <see cref="StatutoryInterestMath"/> (tam też opis reguł liczenia).
     /// Termin płatności wypadający w dzień wolny jest przesuwany na następny dzień roboczy, chyba że wyłączy to
     /// <see cref="InterestCalculationInput.ShiftDeadlineForHolidays"/>; dla odsetek podatkowych sobota przesuwa termin w każdym roku.
     /// </summary>
     /// <remarks>
-    /// Pamięć podręczna pobranych z NBP stóp należy do instancji kalkulatora, więc kalkulator warto utworzyć raz
-    /// i używać ponownie (np. jako singleton), zamiast tworzyć nowy przy każdym liczeniu.
+    /// Źródło stóp jest ustawiane raz, przy tworzeniu kalkulatora. Pamięć podręczna pobranych z NBP stóp należy do instancji
+    /// kalkulatora, więc kalkulator warto utworzyć raz i używać ponownie (np. jako singleton), zamiast tworzyć nowy
+    /// przy każdym liczeniu. Stopy z NBP są pobierane przy pierwszym liczeniu i odświeżane po upływie
+    /// <see cref="LocalInterestCalculatorOptions.OnlineCacheDuration"/>, więc długo działający kalkulator nie liczy po starych stawkach.
     /// </remarks>
     public class LocalInterestCalculator : IInterestCalculator
     {
-        private readonly IInterestRateProvider _embeddedRates;
-        private readonly IInterestRateProvider _onlineRates;
+        private readonly IInterestRateProvider _rates;
 
-        /// <summary>Stopy zaszyte w bibliotece oraz, na żądanie, pobierane z NBP.</summary>
-        public LocalInterestCalculator() : this(new EmbeddedRateProvider(), new NbpRateProvider()) { }
+        /// <summary>Stopy zaszyte w bibliotece, bez internetu.</summary>
+        public LocalInterestCalculator() : this(new LocalInterestCalculatorOptions()) { }
 
-        /// <summary>Jeden dostawca stóp używany zawsze, niezależnie od <see cref="InterestCalculationInput.UseOnlineRates"/>.</summary>
-        public LocalInterestCalculator(IInterestRateProvider rateProvider) : this(rateProvider, rateProvider) { }
+        /// <summary>Stopy zaszyte w bibliotece albo pobierane z NBP, zależnie od <paramref name="options"/>.</summary>
+        public LocalInterestCalculator(LocalInterestCalculatorOptions options) : this(CreateProvider(options)) { }
 
-        /// <param name="embeddedRates">Dostawca stóp używany domyślnie (bez internetu).</param>
-        /// <param name="onlineRates">Dostawca stóp używany, gdy <see cref="InterestCalculationInput.UseOnlineRates"/> jest ustawione.</param>
-        public LocalInterestCalculator(IInterestRateProvider embeddedRates, IInterestRateProvider onlineRates)
+        /// <summary>Własny dostawca stóp (np. do testów albo innego źródła danych).</summary>
+        public LocalInterestCalculator(IInterestRateProvider rateProvider)
         {
-            _embeddedRates = embeddedRates ?? throw new ArgumentNullException(nameof(embeddedRates));
-            _onlineRates = onlineRates ?? throw new ArgumentNullException(nameof(onlineRates));
+            _rates = rateProvider ?? throw new ArgumentNullException(nameof(rateProvider));
+        }
+
+        private static IInterestRateProvider CreateProvider(LocalInterestCalculatorOptions options)
+        {
+            if (options == null)
+                throw new ArgumentNullException(nameof(options));
+
+            if (!options.UseOnlineRates)
+                return new EmbeddedRateProvider();
+
+            if (options.OnlineCacheDuration < TimeSpan.Zero)
+                throw new ArgumentOutOfRangeException(nameof(options), "Czas pamięci podręcznej nie może być ujemny.");
+
+            // Dostawca nie pobiera niczego w konstruktorze; pierwsze pobranie nastąpi przy pierwszym liczeniu odsetek.
+            return new NbpRateProvider(new NbpReferenceRateSource(), options.OnlineCacheDuration);
         }
 
         public async Task<decimal> CalculateInterestAsync(InterestCalculationInput input)
@@ -54,8 +68,7 @@ namespace PolishInterest
             if (deadline >= input.DateEnd.Date)
                 return 0;
 
-            IInterestRateProvider provider = input.UseOnlineRates ? _onlineRates : _embeddedRates;
-            IReadOnlyList<InterestRatePeriod> rates = await provider.GetRatesAsync().ConfigureAwait(false);
+            IReadOnlyList<InterestRatePeriod> rates = await _rates.GetRatesAsync().ConfigureAwait(false);
 
             return isTaxInterest
                 ? TaxInterestMath.Calculate(input.Amount, deadline, input.DateEnd, rates, input.InterestType)

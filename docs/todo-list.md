@@ -22,7 +22,7 @@ Uwaga: Nie umieszczać w kodzie odwołań do punktów z tego pliku, ponieważ za
 
 ### 3. Inne typy odsetek
 
-**Stan (2026-12-16): 3a zrobione, build i testy zielone (sprawdzone przez użytkownika). 3b zrobione (kod, testy i README), czeka na potwierdzenie `dotnet build` i `dotnet test`. Transakcje handlowe wydzielone do osobnego punktu 4.**
+**Stan (2026-12-16): 3a zrobione, build i testy zielone (sprawdzone przez użytkownika). 3b zrobione (kod, testy i README), build i testy zielone (sprawdzone przez użytkownika). Transakcje handlowe wydzielone do osobnego punktu 4.**
 
 **3a (zrobione).** Nowy publiczny `enum InterestType` (domyślnie `StatutoryDelay`) i właściwość `InterestCalculationInput.InterestType`. Stopa roczna to `(stopa referencyjna + dodatek) × mnożnik`: za opóźnienie dodatek 5,5 p.p., kapitałowe 3,5 p.p., maksymalne mnożnik 2 (art. 359 § 2 i 2¹ oraz art. 481 § 2 i 2¹ KC). `StatutoryInterestMath.Calculate` ma przeciążenie z rodzajem, stara sygnatura deleguje do niego z `StatutoryDelay`, więc dotychczasowe wyniki się nie zmieniają. Dni (365/366), zaokrąglanie osobno dla każdej stopy i zakres od 2016-01-01 bez zmian. Dla maksymalnych przyjęto obie odmiany (kapitałowe i za opóźnienie).
 

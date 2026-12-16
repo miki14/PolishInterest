@@ -18,7 +18,7 @@ namespace PolishInterest
         /// <summary>
         /// Dzień, do którego (włącznie) zaszyte stopy zostały sprawdzone z NBP. Odsetki liczone za okres po tej dacie
         /// mogą pominąć zmianę stopy, której ta wersja biblioteki jeszcze nie zna; wtedy trzeba zaktualizować bibliotekę
-        /// albo liczyć ze stopami pobranymi z NBP (<see cref="InterestCalculationInput.UseOnlineRates"/>).
+        /// albo liczyć ze stopami pobranymi z NBP (<see cref="LocalInterestCalculatorOptions.UseOnlineRates"/>).
         /// Wartość jest ustawiana przy każdej aktualizacji zaszytych stóp.
         /// </summary>
         public static readonly DateTime VerifiedUpTo = new DateTime(2026, 12, 14);

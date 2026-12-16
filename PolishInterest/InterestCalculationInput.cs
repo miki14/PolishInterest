@@ -24,14 +24,6 @@ namespace PolishInterest
         public InterestType InterestType { get; set; } = InterestType.StatutoryDelay;
 
         /// <summary>
-        /// Czy pobrać aktualne stopy z NBP (static.nbp.pl) zamiast użyć stóp zaszytych w bibliotece. Domyślnie <c>false</c>:
-        /// biblioteka nie łączy się wtedy z internetem, ale zna tylko stopy z chwili wydania (zobacz
-        /// <see cref="EmbeddedRateProvider.VerifiedUpTo"/>). Gdy <c>true</c>, a NBP jest niedostępne lub poda błędne dane,
-        /// liczenie kończy się wyjątkiem - nie wracamy po cichu do stóp zaszytych.
-        /// </summary>
-        public bool UseOnlineRates { get; set; }
-
-        /// <summary>
         /// Czy przesunąć termin płatności, gdy wypada w dzień wolny od pracy (art. 115 KC): termin upływa wtedy następnego dnia
         /// roboczego, czyli takiego, który nie jest świętem, niedzielą ani (od 2017 r.) sobotą (zobacz <see cref="PolishHolidays"/>).
         /// Domyślnie <c>true</c>, bo tak stanowią przepisy. Gdy <c>false</c>, odsetki liczymy od dnia następnego po terminie

@@ -3,19 +3,18 @@ Biblioteka .NET do liczenia odsetek zgodnie z polskimi przepisami. Obecnie liczy
 
 ## Użycie
 
-Odsetki liczy `IInterestCalculator`; gotowa implementacja to `LocalInterestCalculator`. Kalkulator warto utworzyć raz i używać ponownie (np. jako singleton), bo pobrane z NBP stopy są trzymane w pamięci instancji.
+Odsetki liczy `IInterestCalculator`; gotowa implementacja to `LocalInterestCalculator`. Kalkulator warto utworzyć raz i używać ponownie (np. jako singleton), bo pobrane z NBP stopy są trzymane w pamięci instancji. Źródło stóp wybiera się raz, przy tworzeniu kalkulatora (zobacz niżej "Konstruktory kalkulatora").
 
 ```csharp
-var calculator = new LocalInterestCalculator();
+var calculator = new LocalInterestCalculator(); // stopy zaszyte w bibliotece, bez internetu
 
 var input = new InterestCalculationInput
 {
-    Amount = 1000m,                        // kwota, od której liczymy odsetki
-    DateStart = new DateTime(2024, 1, 10), // termin płatności (odsetki od dnia następnego)
-    DateEnd = new DateTime(2024, 2, 9),    // dzień wpłaty (odsetki włącznie z tym dniem)
+    Amount = 1000m,                             // kwota, od której liczymy odsetki
+    DateStart = new DateTime(2024, 1, 10),      // termin płatności (odsetki od dnia następnego)
+    DateEnd = new DateTime(2024, 2, 9),         // dzień wpłaty (odsetki włącznie z tym dniem)
     InterestType = InterestType.StatutoryDelay, // domyślnie: odsetki ustawowe za opóźnienie
-    ShiftDeadlineForHolidays = true,       // domyślnie: termin w dzień wolny przesuwamy na następny dzień roboczy
-    UseOnlineRates = false                 // domyślnie: stopy zaszyte w bibliotece, bez internetu
+    ShiftDeadlineForHolidays = true             // domyślnie: termin w dzień wolny przesuwamy na następny dzień roboczy
 };
 
 decimal interest = await calculator.CalculateInterestAsync(input);
@@ -68,17 +67,24 @@ Odsetki w transakcjach handlowych (ustawa o terminach zapłaty w transakcjach ha
 1. Sprawdza, że `input` nie jest `null` (inaczej `ArgumentNullException`).
 2. Jeśli `ShiftDeadlineForHolidays = true` (domyślnie), a termin płatności wypada w dzień wolny od pracy, przesuwa go na następny dzień roboczy (na kopii; `input` nie jest zmieniany).
 3. Jeśli termin płatności (po ewentualnym przesunięciu) nie jest wcześniejszy niż dzień wpłaty (wpłata w terminie), zwraca `0` i w ogóle nie odpytuje źródła stóp.
-4. Wybiera dostawcę stóp: `EmbeddedRateProvider` (stopy zaszyte), a gdy `UseOnlineRates = true`, `NbpRateProvider` (stopy z NBP).
-5. Pobiera od dostawcy całą historię stóp (`IInterestRateProvider.GetRatesAsync`).
-6. Przekazuje kwotę, daty, stopy i rodzaj odsetek do czystej arytmetyki odsetek (bez bazy i bez zależności): `StatutoryInterestMath.Calculate` dla odsetek z Kodeksu cywilnego albo `TaxInterestMath.Calculate` dla odsetek podatkowych. Dzieli ona okres na odcinki w dniach zmiany stopy i na granicy lat, liczy odsetki z podziałem na 365 lub 366 dni, zaokrągla osobno każdy okres o stałej stopie i sumuje (szczegóły w sekcji "Zasady obliczeń").
+4. Pobiera od dostawcy stóp, wybranego przy tworzeniu kalkulatora, całą historię stóp (`IInterestRateProvider.GetRatesAsync`): z archiwum zaszytego w bibliotece (`EmbeddedRateProvider`) albo z NBP (`NbpRateProvider`, z pamięcią podręczną; pierwsze pobranie następuje przy pierwszym liczeniu, które potrzebuje stóp).
+5. Przekazuje kwotę, daty, stopy i rodzaj odsetek do czystej arytmetyki odsetek (bez bazy i bez zależności): `StatutoryInterestMath.Calculate` dla odsetek z Kodeksu cywilnego albo `TaxInterestMath.Calculate` dla odsetek podatkowych. Dzieli ona okres na odcinki w dniach zmiany stopy i na granicy lat, liczy odsetki z podziałem na 365 lub 366 dni, zaokrągla osobno każdy okres o stałej stopie i sumuje (szczegóły w sekcji "Zasady obliczeń").
 
 `StatutoryInterestMath.Calculate(amount, dateStart, dateEnd, rates, interestType)` (przeciążenie bez rodzaju liczy odsetki ustawowe za opóźnienie) jest publiczna, więc można jej użyć bezpośrednio, jeśli stopy masz już w pamięci.
 
 ### Konstruktory kalkulatora
 
-- `new LocalInterestCalculator()` - stopy zaszyte oraz, na żądanie (`UseOnlineRates`), stopy z NBP.
-- `new LocalInterestCalculator(provider)` - jeden własny dostawca (`IInterestRateProvider`) używany zawsze, niezależnie od `UseOnlineRates`.
-- `new LocalInterestCalculator(embeddedProvider, onlineProvider)` - osobni dostawcy dla obu trybów.
+- `new LocalInterestCalculator()` - stopy zaszyte w bibliotece, bez internetu.
+- `new LocalInterestCalculator(new LocalInterestCalculatorOptions { UseOnlineRates = true })` - stopy pobierane z NBP. Pobranie następuje przy pierwszym liczeniu (nie w konstruktorze), a pobrane stopy są trzymane w pamięci przez `OnlineCacheDuration` (domyślnie godzinę; `TimeSpan.Zero` wyłącza pamięć podręczną), po czym są pobierane ponownie, więc długo działający kalkulator nie liczy po starych stawkach.
+- `new LocalInterestCalculator(provider)` - własny dostawca (`IInterestRateProvider`), np. w testach.
+
+```csharp
+var calculator = new LocalInterestCalculator(new LocalInterestCalculatorOptions
+{
+    UseOnlineRates = true,
+    OnlineCacheDuration = TimeSpan.FromMinutes(30) // opcjonalnie; domyślnie 1 godzina
+});
+```
 
 `IInterestCalculator` można wstrzykiwać (DI) i podmieniać w testach logiki, która korzysta z odsetek.
 
@@ -87,7 +93,8 @@ Odsetki w transakcjach handlowych (ustawa o terminach zapłaty w transakcjach ha
 - `BusinessException` - okres zaczyna się przed 1 stycznia 2016 r. albo w dostarczonych danych brakuje stopy na któryś dzień okresu.
 - `InvalidOperationException` - dane o stopach są niewiarygodne (stopa poza zakresem 0-25%, zmiana o więcej niż 3 p.p. między kolejnymi wpisami, powtórzona data, pusta historia; stopa lombardowa poza zakresem 0-30% albo zmiana o więcej niż 4 p.p.).
 - `BusinessException` dla odsetek podatkowych także wtedy, gdy w stopach brakuje stopy lombardowej na któryś dzień okresu.
-- Przy `UseOnlineRates = true` awaria NBP kończy się wyjątkiem; biblioteka nie wraca po cichu do stóp zaszytych.
+- Przy `UseOnlineRates = true` awaria NBP kończy się wyjątkiem; biblioteka nie wraca po cichu do stóp zaszytych, a następne liczenie próbuje pobrać stopy ponownie.
+- `ArgumentNullException` / `ArgumentOutOfRangeException` przy tworzeniu kalkulatora - brak opcji albo ujemny `OnlineCacheDuration`.
 
 ## Rodzaje odsetek
 
@@ -148,15 +155,16 @@ Biblioteka ma zaszyte archiwum stóp NBP (od 1998 r.), więc działa bez interne
 Dzień, do którego zaszyte stopy zostały sprawdzone, podaje `EmbeddedRateProvider.VerifiedUpTo`. Okres liczony po tej dacie
 może pominąć zmianę stopy, którą ta wersja biblioteki jeszcze nie zna.
 
-Żeby liczyć z aktualnymi stopami, ustaw `InterestCalculationInput.UseOnlineRates = true` (domyślnie `false`). Biblioteka pobierze wtedy
+Żeby liczyć z aktualnymi stopami, utwórz kalkulator z `LocalInterestCalculatorOptions.UseOnlineRates = true` (domyślnie `false`). Biblioteka pobierze wtedy
 stopy z plików NBP na `static.nbp.pl` (archiwum i plik z bieżącymi stopami), sprawdzi je i użyje zamiast zaszytych.
 Jeśli NBP jest niedostępne albo poda błędne dane, liczenie kończy się wyjątkiem (biblioteka nie wraca po cichu do stóp zaszytych).
-Pobrane stopy są trzymane w pamięci przez godzinę (pamięć należy do instancji, więc kalkulator `LocalInterestCalculator` warto utworzyć raz i używać ponownie).
+Pobrane stopy są trzymane w pamięci przez `OnlineCacheDuration` (domyślnie godzinę; pamięć należy do instancji, więc kalkulator `LocalInterestCalculator` warto utworzyć raz i używać ponownie).
 
 ## Struktura biblioteki
 
 - `IInterestCalculator` / `LocalInterestCalculator` - punkt wejścia, liczenie odsetek dla jednej kwoty i okresu.
-- `InterestCalculationInput` - dane wejściowe (kwota, daty, `InterestType`, `UseOnlineRates`, `ShiftDeadlineForHolidays`).
+- `InterestCalculationInput` - dane wejściowe (kwota, daty, `InterestType`, `ShiftDeadlineForHolidays`).
+- `LocalInterestCalculatorOptions` - ustawienia kalkulatora (`UseOnlineRates`, `OnlineCacheDuration`).
 - `InterestType` - rodzaj odsetek (ustawowe za opóźnienie, ustawowe kapitałowe, maksymalne kapitałowe, maksymalne za opóźnienie, podatkowe: podstawowe, obniżone, podwyższone).
 - `StatutoryInterestMath` - arytmetyka odsetek ustawowych i maksymalnych.
 - `TaxInterestMath` - arytmetyka odsetek podatkowych.

@@ -71,67 +71,79 @@ namespace PolishInterest.Tests
             await Assert.ThrowsAsync<BusinessException>(() => calculator.CalculateInterestAsync(input));
         }
 
+        // Wybór źródła stóp ustawia się raz, przy tworzeniu kalkulatora (LocalInterestCalculatorOptions).
+
         [Fact]
-        public void UseOnlineRates_IsFalseByDefault()
+        public void Options_Defaults_AreEmbeddedRatesAndDefaultCacheDuration()
         {
-            Assert.False(new InterestCalculationInput().UseOnlineRates);
+            var options = new LocalInterestCalculatorOptions();
+
+            Assert.False(options.UseOnlineRates);
+            Assert.Equal(NbpRateProvider.DefaultCacheDuration, options.OnlineCacheDuration);
         }
 
         [Fact]
-        public async Task CalculateInterestAsync_UseOnlineRatesFalse_UsesEmbeddedProviderOnly()
+        public async Task CalculateInterestAsync_OptionsWithoutOnlineRates_UsesEmbeddedRates()
         {
-            // Stopa zaszyta 0,1% -> 5,6%: 1000 × 5,6% × 30 / 365 = 4,60; stopa z NBP 4,5% -> 10%: 8,22.
-            var embedded = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 0.1m));
-            var online = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 4.5m));
-            var calculator = new LocalInterestCalculator(embedded, online);
+            // Stopa referencyjna 1,5% w styczniu 2016 daje 7%; 1000 × 7% × 30 / 366 = 5,74. Bez internetu.
+            var calculator = new LocalInterestCalculator(new LocalInterestCalculatorOptions { UseOnlineRates = false });
+            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2015, 12, 31), DateEnd = new DateTime(2016, 1, 30) };
+
+            var result = await calculator.CalculateInterestAsync(input);
+
+            Assert.Equal(5.74m, result);
+        }
+
+        [Fact]
+        public async Task CalculateInterestAsync_OnlineOptions_DoNotContactNbpWhenCreatedOrWhenPaymentIsOnTime()
+        {
+            // Stopy z NBP są pobierane dopiero przy pierwszym liczeniu, które ich potrzebuje; wpłata w terminie ich nie potrzebuje.
+            var calculator = new LocalInterestCalculator(new LocalInterestCalculatorOptions { UseOnlineRates = true });
+            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 2, 9), DateEnd = new DateTime(2021, 2, 9) };
+
+            var result = await calculator.CalculateInterestAsync(input);
+
+            Assert.Equal(0m, result);
+        }
+
+        [Fact]
+        public void Constructor_NullOptions_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => new LocalInterestCalculator((LocalInterestCalculatorOptions)null!));
+        }
+
+        [Fact]
+        public void Constructor_OnlineOptionsWithNegativeCacheDuration_Throws()
+        {
+            var options = new LocalInterestCalculatorOptions { UseOnlineRates = true, OnlineCacheDuration = TimeSpan.FromSeconds(-1) };
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => new LocalInterestCalculator(options));
+        }
+
+        [Fact]
+        public async Task CalculateInterestAsync_CustomProvider_FailureIsNotHidden()
+        {
+            // Awaria źródła stóp (np. NBP) kończy się wyjątkiem, bez cichego powrotu do innych stóp.
+            var provider = FakeRateProvider.Failing(new InvalidOperationException("NBP niedostępne"));
+            var calculator = new LocalInterestCalculator(provider);
             var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9), ShiftDeadlineForHolidays = false };
 
-            var result = await calculator.CalculateInterestAsync(input);
-
-            Assert.Equal(4.60m, result);
-            Assert.Equal(1, embedded.CallCount);
-            Assert.Equal(0, online.CallCount);
-        }
-
-        [Fact]
-        public async Task CalculateInterestAsync_UseOnlineRatesTrue_UsesOnlineProviderOnly()
-        {
-            var embedded = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 0.1m));
-            var online = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 4.5m));
-            var calculator = new LocalInterestCalculator(embedded, online);
-            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9), UseOnlineRates = true, ShiftDeadlineForHolidays = false };
-
-            var result = await calculator.CalculateInterestAsync(input);
-
-            Assert.Equal(8.22m, result);
-            Assert.Equal(0, embedded.CallCount);
-            Assert.Equal(1, online.CallCount);
-        }
-
-        [Fact]
-        public async Task CalculateInterestAsync_UseOnlineRatesTrue_OnlineFailure_Throws_WithoutFallingBackToEmbedded()
-        {
-            var embedded = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 0.1m));
-            var online = FakeRateProvider.Failing(new InvalidOperationException("NBP niedostępne"));
-            var calculator = new LocalInterestCalculator(embedded, online);
-            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9), UseOnlineRates = true, ShiftDeadlineForHolidays = false };
-
             await Assert.ThrowsAsync<InvalidOperationException>(() => calculator.CalculateInterestAsync(input));
-
-            Assert.Equal(0, embedded.CallCount);
         }
 
         [Fact]
-        public async Task CalculateInterestAsync_SingleProviderConstructor_UsesItForBothModes()
+        public async Task CalculateInterestAsync_ProviderCalledOncePerCalculation_AndNotForPaymentOnTime()
         {
             var provider = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 0.1m));
             var calculator = new LocalInterestCalculator(provider);
-            var offline = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9), ShiftDeadlineForHolidays = false };
-            var online = offline.Clone();
-            online.UseOnlineRates = true;
+            var late = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9), ShiftDeadlineForHolidays = false };
+            var onTime = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 2, 9), DateEnd = new DateTime(2021, 2, 9) };
 
-            Assert.Equal(4.60m, await calculator.CalculateInterestAsync(offline));
-            Assert.Equal(4.60m, await calculator.CalculateInterestAsync(online));
+            await calculator.CalculateInterestAsync(late);
+            await calculator.CalculateInterestAsync(late);
+            await calculator.CalculateInterestAsync(onTime);
+
+            Assert.Equal(2, provider.CallCount);
         }
 
         [Fact]
@@ -150,7 +162,6 @@ namespace PolishInterest.Tests
         public void Constructor_NullProvider_Throws()
         {
             Assert.Throws<ArgumentNullException>(() => new LocalInterestCalculator((IInterestRateProvider)null!));
-            Assert.Throws<ArgumentNullException>(() => new LocalInterestCalculator(FakeRateProvider.With(), null!));
         }
 
         [Fact]
