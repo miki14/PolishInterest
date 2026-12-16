@@ -52,7 +52,7 @@ namespace PolishInterest
         /// Liczy odsetki wskazanego rodzaju; reguły takie same jak w przeciążeniu bez rodzaju, które liczy odsetki ustawowe za opóźnienie.
         /// </summary>
         /// <param name="interestType">Rodzaj odsetek: decyduje o dodatku do stopy referencyjnej i o mnożniku.</param>
-        /// <exception cref="ArgumentOutOfRangeException">Nieznany rodzaj odsetek albo rodzaj podatkowy (te liczy <see cref="TaxInterestMath"/>).</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Nieznany rodzaj odsetek albo rodzaj podatkowy lub handlowy (te liczą <see cref="TaxInterestMath"/> i <see cref="CommercialInterestMath"/>).</exception>
         /// <inheritdoc cref="Calculate(decimal, DateTime, DateTime, IReadOnlyList{InterestRatePeriod})"/>
         public static decimal Calculate(decimal amount, DateTime dateStart, DateTime dateEnd, IReadOnlyList<InterestRatePeriod> rates, InterestType interestType)
         {
@@ -153,11 +153,11 @@ namespace PolishInterest
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(
-                        nameof(interestType), interestType, "Rodzaj odsetek nie jest obsługiwany przez tę metodę (odsetki podatkowe liczy TaxInterestMath).");
+                        nameof(interestType), interestType, "Rodzaj odsetek nie jest obsługiwany przez tę metodę (odsetki podatkowe liczy TaxInterestMath, a w transakcjach handlowych CommercialInterestMath).");
             }
         }
 
-        private static decimal RoundToCents(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
+        internal static decimal RoundToCents(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 
         /// <summary>Indeks ostatniej stopy o dacie początku nie późniejszej niż <paramref name="day"/> albo -1, gdy takiej nie ma.</summary>
         internal static int FindRateIndex(IReadOnlyList<InterestRatePeriod> rates, DateTime day)

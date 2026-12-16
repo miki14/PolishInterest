@@ -1,5 +1,5 @@
 # PolishInterest
-Biblioteka .NET do liczenia odsetek zgodnie z polskimi przepisami. Obecnie liczy odsetki ustawowe i maksymalne z Kodeksu cywilnego (domyślnie ustawowe za opóźnienie, art. 481 KC) na podstawie historii stóp referencyjnych NBP oraz odsetki za zwłokę od zaległości podatkowych (Ordynacja podatkowa) na podstawie stopy lombardowej NBP. Działa bez internetu (stopy są zaszyte w bibliotece), a na żądanie może pobrać aktualne stopy z NBP.
+Biblioteka .NET do liczenia odsetek zgodnie z polskimi przepisami. Obecnie liczy odsetki ustawowe i maksymalne z Kodeksu cywilnego (domyślnie ustawowe za opóźnienie, art. 481 KC) oraz odsetki za opóźnienie w transakcjach handlowych na podstawie historii stóp referencyjnych NBP, a także odsetki za zwłokę od zaległości podatkowych (Ordynacja podatkowa) na podstawie stopy lombardowej NBP. Działa bez internetu (stopy są zaszyte w bibliotece), a na żądanie może pobrać aktualne stopy z NBP.
 
 ## Użycie
 
@@ -58,7 +58,21 @@ var tax = new InterestCalculationInput
 decimal taxInterest = await calculator.CalculateInterestAsync(tax); // pełne złote
 ```
 
-Odsetki w transakcjach handlowych (ustawa o terminach zapłaty w transakcjach handlowych) nie są jeszcze obsługiwane: liczy się je inaczej (stopa ustalana na półrocza), więc wymagają osobnego silnika i na razie nie ma dla nich wartości `InterestType`.
+Odsetki w transakcjach handlowych (ustawa o przeciwdziałaniu nadmiernym opóźnieniom w transakcjach handlowych, wynik w groszach):
+
+```csharp
+var commercial = new InterestCalculationInput
+{
+    Amount = 8000m,
+    DateStart = new DateTime(2026, 7, 10),
+    DateEnd = new DateTime(2026, 8, 9),
+    InterestType = InterestType.CommercialTransaction // albo CommercialTransactionPublicHealthcare
+};
+
+decimal commercialInterest = await calculator.CalculateInterestAsync(commercial); // 90,41
+```
+
+Reguły i sposób wyznaczania `DateStart` opisuje sekcja "Odsetki w transakcjach handlowych".
 
 ### Co dzieje się podczas wywołania
 
@@ -68,9 +82,9 @@ Odsetki w transakcjach handlowych (ustawa o terminach zapłaty w transakcjach ha
 2. Jeśli `ShiftDeadlineForHolidays = true` (domyślnie), a termin płatności wypada w dzień wolny od pracy, przesuwa go na następny dzień roboczy (na kopii; `input` nie jest zmieniany).
 3. Jeśli termin płatności (po ewentualnym przesunięciu) nie jest wcześniejszy niż dzień wpłaty (wpłata w terminie), zwraca `0` i w ogóle nie odpytuje źródła stóp.
 4. Pobiera od dostawcy stóp, wybranego przy tworzeniu kalkulatora, całą historię stóp (`IInterestRateProvider.GetRatesAsync`): z archiwum zaszytego w bibliotece (`EmbeddedRateProvider`) albo z NBP (`NbpRateProvider`, z pamięcią podręczną; pierwsze pobranie następuje przy pierwszym liczeniu, które potrzebuje stóp).
-5. Przekazuje kwotę, daty, stopy i rodzaj odsetek do czystej arytmetyki odsetek (bez bazy i bez zależności): `StatutoryInterestMath.Calculate` dla odsetek z Kodeksu cywilnego albo `TaxInterestMath.Calculate` dla odsetek podatkowych. Dzieli ona okres na odcinki w dniach zmiany stopy i na granicy lat, liczy odsetki z podziałem na 365 lub 366 dni, zaokrągla osobno każdy okres o stałej stopie i sumuje (szczegóły w sekcji "Zasady obliczeń").
+5. Przekazuje kwotę, daty, stopy i rodzaj odsetek do czystej arytmetyki odsetek (bez bazy i bez zależności): `StatutoryInterestMath.Calculate` dla odsetek z Kodeksu cywilnego, `CommercialInterestMath.Calculate` dla odsetek w transakcjach handlowych albo `TaxInterestMath.Calculate` dla odsetek podatkowych. Odsetki z Kodeksu cywilnego dzieli ona na odcinki w dniach zmiany stopy i na granicy lat, a odsetki handlowe na półrocza; liczy odsetki z podziałem na 365 lub 366 dni (podatkowe zawsze 365), zaokrągla osobno każdy okres o stałej stopie i sumuje (szczegóły w sekcjach "Zasady obliczeń", "Odsetki w transakcjach handlowych" i "Odsetki podatkowe").
 
-`StatutoryInterestMath.Calculate(amount, dateStart, dateEnd, rates, interestType)` (przeciążenie bez rodzaju liczy odsetki ustawowe za opóźnienie) jest publiczna, więc można jej użyć bezpośrednio, jeśli stopy masz już w pamięci.
+`StatutoryInterestMath.Calculate(amount, dateStart, dateEnd, rates, interestType)` (przeciążenie bez rodzaju liczy odsetki ustawowe za opóźnienie) i `CommercialInterestMath.Calculate` (te same argumenty; przeciążenie bez rodzaju liczy `CommercialTransaction`) są publiczne, więc można ich użyć bezpośrednio, jeśli stopy masz już w pamięci.
 
 ### Konstruktory kalkulatora
 
@@ -98,7 +112,7 @@ var calculator = new LocalInterestCalculator(new LocalInterestCalculatorOptions
 
 ## Rodzaje odsetek
 
-Rodzaj wybiera `InterestCalculationInput.InterestType`. Odsetki z Kodeksu cywilnego liczą się od stopy referencyjnej NBP i różnią się stałym dodatkiem do niej oraz mnożnikiem; odsetki podatkowe liczą się od stopy lombardowej NBP (zobacz sekcję "Odsetki podatkowe"):
+Rodzaj wybiera `InterestCalculationInput.InterestType`. Odsetki z Kodeksu cywilnego liczą się od stopy referencyjnej NBP i różnią się stałym dodatkiem do niej oraz mnożnikiem; odsetki w transakcjach handlowych też od stopy referencyjnej, ale z pierwszego dnia półrocza (sekcja "Odsetki w transakcjach handlowych"); odsetki podatkowe liczą się od stopy lombardowej NBP (sekcja "Odsetki podatkowe"):
 
 | `InterestType` | Stopa roczna | Podstawa |
 |---|---|---|
@@ -109,8 +123,39 @@ Rodzaj wybiera `InterestCalculationInput.InterestType`. Odsetki z Kodeksu cywiln
 | `TaxBasic` | 200% stopy lombardowej + 2 p.p., nie mniej niż 8% | odsetki za zwłokę od zaległości podatkowej, art. 56 OP |
 | `TaxReduced` | 50% stopy podstawowej (`TaxBasic`) | stawka obniżona, art. 56a OP |
 | `TaxIncreased` | 150% stopy podstawowej (`TaxBasic`) | stawka podwyższona (VAT i akcyza), art. 56b OP |
+| `CommercialTransaction` | stopa referencyjna z pierwszego dnia półrocza + 10 p.p. (do końca 2019 r. + 8 p.p.) | odsetki za opóźnienie w transakcjach handlowych, art. 4 pkt 3 i art. 11b ustawy o przeciwdziałaniu nadmiernym opóźnieniom w transakcjach handlowych |
+| `CommercialTransactionPublicHealthcare` | stopa referencyjna z pierwszego dnia półrocza + 8 p.p. | j.w., gdy dłużnikiem jest publiczny podmiot leczniczy (art. 4 pkt 3 lit. a) |
 
-Rodzaje z Kodeksu cywilnego mają wspólne zasady dni, przesuwania terminu i zaokrąglania; odsetki podatkowe liczą się inaczej (zobacz niżej).
+Rodzaje z Kodeksu cywilnego i odsetki w transakcjach handlowych mają wspólne zasady dni (365 albo 366), przesuwania terminu i zaokrąglania do groszy; odsetki podatkowe liczą się inaczej (zobacz niżej).
+
+## Odsetki w transakcjach handlowych
+
+Odsetki w transakcjach handlowych (`CommercialTransaction`, `CommercialTransactionPublicHealthcare`) różnią się od odsetek z Kodeksu cywilnego tym, że stopa referencyjna NBP nie zmienia się w dniu zmiany stopy, tylko jest brana z pierwszego dnia półrocza i obowiązuje przez całe półrocze (art. 11b ustawy): dla odsetek za okres 1.01-30.06 stopa z 1 stycznia, a dla odsetek za okres 1.07-31.12 stopa z 1 lipca. Okres od terminu do wpłaty dzielimy więc na części w granicach półroczy, a każdej części liczymy odsetki od stawki tego półrocza. Stopa, która zaczyna obowiązywać dokładnie 1 stycznia albo 1 lipca, jest stopą tego półrocza.
+
+Dodatek do stopy referencyjnej zależy od dnia, za który naliczamy odsetki (a nie od daty zawarcia umowy): do końca 2019 r. wynosił 8 p.p. dla każdego dłużnika, od 1 stycznia 2020 r. wynosi 10 p.p., a gdy dłużnikiem jest publiczny podmiot leczniczy, zawsze 8 p.p. Dla transakcji zawartych przed 2020 r., w których odsetki biegną po 1 stycznia 2020 r., przepisy przejściowe (art. 20 ustawy z 19.07.2019) dopuszczają też odczytanie, że do całego okresu stosuje się dawny dodatek 8 p.p.; biblioteka tego nie rozróżnia, bo nie zna daty umowy.
+
+Przykład: 8000 zł, termin 10.07.2026, wpłata 9.08.2026. Stopa referencyjna z 1.07.2026 to 3,75%, więc stawka wynosi 13,75%: 8000 × 13,75% × 30 / 365 = 90,41 zł.
+
+```csharp
+var input = new InterestCalculationInput
+{
+    Amount = 8000m,
+    DateStart = new DateTime(2026, 7, 10),
+    DateEnd = new DateTime(2026, 8, 9),
+    InterestType = InterestType.CommercialTransaction
+};
+```
+
+`DateStart` to ostatni dzień terminu płatności, a odsetki naliczamy od dnia następnego. Biblioteka nie wyznacza, kiedy odsetki zaczynają biec; to musi zrobić wywołujący:
+
+| Sytuacja | `DateStart` |
+|---|---|
+| termin zapłaty z umowy (art. 7 ust. 1) | ostatni dzień terminu z umowy |
+| brak terminu w umowie albo termin zapłaty dłuższy niż 30 dni i wierzyciel nie jest dużym przedsiębiorcą (art. 5, art. 6 ust. 1) | dzień spełnienia świadczenia (i doręczenia faktury) + 30 dni |
+| termin z umowy dłuższy niż dopuszczalny (art. 7 ust. 3) | dzień doręczenia faktury + 60 dni |
+| dłużnik to podmiot publiczny (art. 8) | doręczenie faktury + 30 dni (dla podmiotu leczniczego + 60 dni), jeśli umowny termin jest dłuższy |
+
+Poza zakresem biblioteki: odsetki umowne wyższe od ustawowych (art. 7 ust. 1), rekompensata za koszty odzyskiwania należności 40/70/100 euro (art. 10), wyłączenia z art. 3 ustawy (m.in. upadłość, restrukturyzacja, umowy bankowe) oraz płatności częściowe (art. 11: każdą niezapłaconą część licz osobno). Ustawa nie określa podstawy roku ani zaokrąglania, więc stosujemy te same zasady co w odsetkach z Kodeksu cywilnego (365 albo 366 dni, zaokrąglenie do groszy osobno dla każdego półrocza). Okresy liczymy od 1 stycznia 2016 r.
 
 ## Zasady obliczeń
 
@@ -165,8 +210,9 @@ Pobrane stopy są trzymane w pamięci przez `OnlineCacheDuration` (domyślnie go
 - `IInterestCalculator` / `LocalInterestCalculator` - punkt wejścia, liczenie odsetek dla jednej kwoty i okresu.
 - `InterestCalculationInput` - dane wejściowe (kwota, daty, `InterestType`, `ShiftDeadlineForHolidays`).
 - `LocalInterestCalculatorOptions` - ustawienia kalkulatora (`UseOnlineRates`, `OnlineCacheDuration`).
-- `InterestType` - rodzaj odsetek (ustawowe za opóźnienie, ustawowe kapitałowe, maksymalne kapitałowe, maksymalne za opóźnienie, podatkowe: podstawowe, obniżone, podwyższone).
-- `StatutoryInterestMath` - arytmetyka odsetek ustawowych i maksymalnych.
+- `InterestType` - rodzaj odsetek (ustawowe za opóźnienie, ustawowe kapitałowe, maksymalne kapitałowe, maksymalne za opóźnienie, podatkowe: podstawowe, obniżone, podwyższone, w transakcjach handlowych).
+- `StatutoryInterestMath` - arytmetyka odsetek ustawowych i maksymalnych z Kodeksu cywilnego.
+- `CommercialInterestMath` - arytmetyka odsetek w transakcjach handlowych (stopa z pierwszego dnia półrocza).
 - `TaxInterestMath` - arytmetyka odsetek podatkowych.
 - `PolishHolidays` - polskie dni wolne od pracy i przesuwanie terminu na następny dzień roboczy.
 - `IInterestRateProvider` - źródło historii stóp; implementacje: `EmbeddedRateProvider` (zaszyte archiwum) i `NbpRateProvider` (NBP, z pamięcią podręczną).

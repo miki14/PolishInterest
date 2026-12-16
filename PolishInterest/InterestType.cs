@@ -2,9 +2,13 @@ namespace PolishInterest
 {
     /// <summary>
     /// Rodzaj odsetek. Odsetki z Kodeksu cywilnego (cztery pierwsze rodzaje) liczą się od stopy referencyjnej NBP:
-    /// różnią się stałym dodatkiem do niej (punkty procentowe) oraz mnożnikiem, który stosujemy do sumy stopy i dodatku.
-    /// Odsetki podatkowe (trzy ostatnie rodzaje) liczą się od podstawowej stopy lombardowej NBP według zasad Ordynacji podatkowej,
-    /// które różnią się od cywilnych (rok zawsze 365 dni, zaokrąglenie sumy do pełnych złotych); zobacz <see cref="TaxInterestMath"/>.
+    /// różnią się stałym dodatkiem do niej (punkty procentowe) oraz mnożnikiem, który stosujemy do sumy stopy i dodatku,
+    /// a stopa zmienia się w dniu zmiany stopy NBP.
+    /// Odsetki podatkowe (<see cref="TaxBasic"/>, <see cref="TaxReduced"/>, <see cref="TaxIncreased"/>) liczą się od podstawowej stopy lombardowej NBP
+    /// według zasad Ordynacji podatkowej, które różnią się od cywilnych (rok zawsze 365 dni, zaokrąglenie sumy do pełnych złotych);
+    /// zobacz <see cref="TaxInterestMath"/>.
+    /// Odsetki w transakcjach handlowych (<see cref="CommercialTransaction"/>, <see cref="CommercialTransactionPublicHealthcare"/>)
+    /// mają inną regułę: stopa referencyjna z pierwszego dnia półrocza obowiązuje przez całe półrocze; zobacz <see cref="CommercialInterestMath"/>.
     /// </summary>
     public enum InterestType
     {
@@ -30,6 +34,19 @@ namespace PolishInterest
         TaxReduced = 5,
 
         /// <summary>Odsetki podatkowe według stawki podwyższonej (art. 56b Ordynacji podatkowej, VAT i akcyza): 150% stawki podstawowej.</summary>
-        TaxIncreased = 6
+        TaxIncreased = 6,
+
+        /// <summary>
+        /// Odsetki ustawowe za opóźnienie w transakcjach handlowych (art. 4 pkt 3 i art. 11b ustawy o przeciwdziałaniu nadmiernym
+        /// opóźnieniom w transakcjach handlowych): stopa referencyjna z 1 stycznia (dla odsetek za styczeń-czerwiec) albo z 1 lipca
+        /// (dla odsetek za lipiec-grudzień) + 10 p.p.; za półrocza do końca 2019 r. + 8 p.p.
+        /// </summary>
+        CommercialTransaction = 7,
+
+        /// <summary>
+        /// Odsetki w transakcjach handlowych, w których dłużnikiem jest publiczny podmiot leczniczy: stopa referencyjna z pierwszego dnia
+        /// półrocza + 8 p.p. (art. 4 pkt 3 lit. a ustawy o przeciwdziałaniu nadmiernym opóźnieniom w transakcjach handlowych).
+        /// </summary>
+        CommercialTransactionPublicHealthcare = 8
     }
 }

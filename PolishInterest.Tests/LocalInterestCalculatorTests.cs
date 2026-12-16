@@ -269,6 +269,105 @@ namespace PolishInterest.Tests
             Assert.Equal(4.45m, await calculator.CalculateInterestAsync(literal));
         }
 
+        // Odsetki w transakcjach handlowych: stopa z pierwszego dnia półrocza na całe półrocze.
+
+        private static FakeRateProvider RatesFor2025To2026()
+            => FakeRateProvider.With(
+                new InterestRatePeriod(new DateTime(2025, 5, 8), 5.25m),
+                new InterestRatePeriod(new DateTime(2025, 12, 4), 4.00m),
+                new InterestRatePeriod(new DateTime(2026, 3, 5), 3.75m));
+
+        [Fact]
+        public async Task CalculateInterestAsync_CommercialTransaction_UsesHalfYearRate()
+        {
+            // Termin w piątek 10.07.2026; 30 dni po 13,75%: 8000 × 13,75% × 30 / 365 = 90,41
+            var calculator = new LocalInterestCalculator(RatesFor2025To2026());
+            var input = new InterestCalculationInput
+            {
+                Amount = 8000m,
+                DateStart = new DateTime(2026, 7, 10),
+                DateEnd = new DateTime(2026, 8, 9),
+                InterestType = InterestType.CommercialTransaction
+            };
+
+            var result = await calculator.CalculateInterestAsync(input);
+
+            Assert.Equal(90.41m, result);
+        }
+
+        [Fact]
+        public async Task CalculateInterestAsync_CommercialTransactionPublicHealthcare_UsesEightPoints()
+        {
+            // 10000 × 11,75% × 30 / 365 = 96,58
+            var calculator = new LocalInterestCalculator(RatesFor2025To2026());
+            var input = new InterestCalculationInput
+            {
+                Amount = 10000m,
+                DateStart = new DateTime(2026, 7, 10),
+                DateEnd = new DateTime(2026, 8, 9),
+                InterestType = InterestType.CommercialTransactionPublicHealthcare
+            };
+
+            var result = await calculator.CalculateInterestAsync(input);
+
+            Assert.Equal(96.58m, result);
+        }
+
+        [Fact]
+        public async Task CalculateInterestAsync_CommercialTransaction_ShiftsDeadlineFromSaturday()
+        {
+            // Termin w sobotę 20.06.2026 przesuwa się na poniedziałek 22.06; odsetki za 23-30.06 (8 dni po 14%: 30,68) i 1-10.07 (10 dni po 13,75%: 37,67) = 68,35
+            var calculator = new LocalInterestCalculator(RatesFor2025To2026());
+            var input = new InterestCalculationInput
+            {
+                Amount = 10000m,
+                DateStart = new DateTime(2026, 6, 20),
+                DateEnd = new DateTime(2026, 7, 10),
+                InterestType = InterestType.CommercialTransaction
+            };
+
+            var result = await calculator.CalculateInterestAsync(input);
+
+            Assert.Equal(68.35m, result);
+        }
+
+        [Fact]
+        public async Task CalculateInterestAsync_CommercialTransaction_PaymentOnTime_ReturnsZeroWithoutReadingRates()
+        {
+            var provider = FakeRateProvider.Failing(new InvalidOperationException("Dostawca stóp nie powinien być wywołany."));
+            var calculator = new LocalInterestCalculator(provider);
+            var input = new InterestCalculationInput
+            {
+                Amount = 8000m,
+                DateStart = new DateTime(2026, 7, 10),
+                DateEnd = new DateTime(2026, 7, 10),
+                InterestType = InterestType.CommercialTransaction
+            };
+
+            var result = await calculator.CalculateInterestAsync(input);
+
+            Assert.Equal(0m, result);
+            Assert.Equal(0, provider.CallCount);
+        }
+
+        [Fact]
+        public async Task CalculateInterestAsync_CommercialTransaction_DefaultConstructor_UsesEmbeddedRates()
+        {
+            // Stopy zaszyte w bibliotece: 3,75% od 5.03.2026, czyli stawka 13,75% w II półroczu 2026: 8000 × 13,75% × 30 / 365 = 90,41
+            var calculator = new LocalInterestCalculator();
+            var input = new InterestCalculationInput
+            {
+                Amount = 8000m,
+                DateStart = new DateTime(2026, 7, 10),
+                DateEnd = new DateTime(2026, 8, 9),
+                InterestType = InterestType.CommercialTransaction
+            };
+
+            var result = await calculator.CalculateInterestAsync(input);
+
+            Assert.Equal(90.41m, result);
+        }
+
         // Rodzaje odsetek. Termin 10.01.2021 to niedziela, więc te testy liczą bez przesunięcia terminu.
 
         [Fact]

@@ -7,10 +7,11 @@ namespace PolishInterest
     /// <summary>
     /// Implementacja <see cref="IInterestCalculator"/> licząca lokalnie odsetki wskazanego rodzaju
     /// (<see cref="InterestCalculationInput.InterestType"/>, domyślnie odsetki ustawowe za opóźnienie), na podstawie
-    /// historii stóp NBP: referencyjnej (odsetki z Kodeksu cywilnego) albo lombardowej (odsetki podatkowe). Domyślnie stopy pochodzą z archiwum zaszytego w bibliotece
+    /// historii stóp NBP: referencyjnej (odsetki z Kodeksu cywilnego i w transakcjach handlowych) albo lombardowej (odsetki podatkowe). Domyślnie stopy pochodzą z archiwum zaszytego w bibliotece
     /// (<see cref="EmbeddedRateProvider"/>, bez internetu); gdy <see cref="LocalInterestCalculatorOptions.UseOnlineRates"/> jest
     /// ustawione przy tworzeniu kalkulatora, pobierane są z NBP (<see cref="NbpRateProvider"/>). Odsetki podatkowe liczy
-    /// <see cref="TaxInterestMath"/>, a pozostałe <see cref="StatutoryInterestMath"/> (tam też opis reguł liczenia).
+    /// <see cref="TaxInterestMath"/>, odsetki w transakcjach handlowych <see cref="CommercialInterestMath"/>,
+    /// a pozostałe <see cref="StatutoryInterestMath"/> (tam też opis reguł liczenia).
     /// Termin płatności wypadający w dzień wolny jest przesuwany na następny dzień roboczy, chyba że wyłączy to
     /// <see cref="InterestCalculationInput.ShiftDeadlineForHolidays"/>; dla odsetek podatkowych sobota przesuwa termin w każdym roku.
     /// </summary>
@@ -70,9 +71,13 @@ namespace PolishInterest
 
             IReadOnlyList<InterestRatePeriod> rates = await _rates.GetRatesAsync().ConfigureAwait(false);
 
-            return isTaxInterest
-                ? TaxInterestMath.Calculate(input.Amount, deadline, input.DateEnd, rates, input.InterestType)
-                : StatutoryInterestMath.Calculate(input.Amount, deadline, input.DateEnd, rates, input.InterestType);
+            if (isTaxInterest)
+                return TaxInterestMath.Calculate(input.Amount, deadline, input.DateEnd, rates, input.InterestType);
+
+            if (CommercialInterestMath.IsCommercial(input.InterestType))
+                return CommercialInterestMath.Calculate(input.Amount, deadline, input.DateEnd, rates, input.InterestType);
+
+            return StatutoryInterestMath.Calculate(input.Amount, deadline, input.DateEnd, rates, input.InterestType);
         }
 
         private static bool IsTaxInterest(InterestType interestType)

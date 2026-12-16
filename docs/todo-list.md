@@ -10,9 +10,7 @@ Uwaga: Nie umieszczać w kodzie odwołań do punktów z tego pliku, ponieważ za
 
 ## Lista zmian
 
-- [x] **3a. Odsetki ustawowe kapitałowe i maksymalne** (`InterestType`: ustawowe za opóźnienie, ustawowe kapitałowe, maksymalne kapitałowe, maksymalne za opóźnienie; ten sam silnik; zrobione 2026-12-16, testy i README dopisane, build i testy zielone, sprawdzone przez użytkownika)
-- [x] **3b. Odsetki podatkowe** (`TaxBasic`, `TaxReduced`, `TaxIncreased`; stopa lombardowa `lom` z XML, osobna arytmetyka `TaxInterestMath`; zrobione 2026-12-16, testy i README dopisane, `dotnet build` i `dotnet test` do uruchomienia przez użytkownika)
-- [ ] **4. Odsetki w transakcjach handlowych** (liczone w półroczach; do sprawdzenia w ustawie o terminach zapłaty w transakcjach handlowych: dodatek do stopy referencyjnej w czasie, z którego dnia bierzemy stopę dla danego półrocza; wymaga innego silnika niż odcinki wg dat zmian stóp, więc osobnego planu)
+- [x] **4. Odsetki w transakcjach handlowych** (`CommercialInterestMath`, `InterestType.CommercialTransaction` i `CommercialTransactionPublicHealthcare`; zrobione 2026-12-16, testy i README dopisane, build i testy zielone, sprawdzone przez użytkownika; plan w sekcji "4. Odsetki w transakcjach handlowych")
 - [ ] **20. Publikacja na NuGet** (przed publikacją: sekcja "Użycie" w README, metadane w csproj: licencja, autorzy, adres repozytorium; `dotnet build` i `dotnet test` muszą przejść)
 - [ ] **21. Automat aktualizacji zaszytych stóp** (zadanie w GitHub Actions uruchamiane codziennie: pobiera pliki NBP, porównuje z zaszytym archiwum, a przy różnicy podmienia plik (kopia bez zmian), ustawia `EmbeddedRateProvider.VerifiedUpTo` na dzień sprawdzenia, uruchamia testy i publikuje nową wersję poprawkową na NuGet; do rozważenia: daty wejścia w życie w pliku to czwartki, więc być może NBP ogłasza stopę dzień wcześniej i da się wydać paczkę przed jej wejściem w życie; opisać w README, że użytkownicy mogą używać wersji pływającej w `PackageReference` albo Dependabota)
 - [ ] **22. Nazwa i podział biblioteki** (rekomendacja: dwie biblioteki, szczegóły w sekcji Plany, do akceptacji; do rozważenia przed publikacją na NuGet: zostaje PolishInterest czy zmieniamy nazwę na ogólniejszą, która obejmie odsetki i dni wolne, czy rozbijamy to na dwie osobne biblioteki, odsetki oraz kalendarz dni wolnych `PolishHolidays`)
@@ -20,27 +18,45 @@ Uwaga: Nie umieszczać w kodzie odwołań do punktów z tego pliku, ponieważ za
 
 ## Plany (do akceptacji przed wdrożeniem)
 
-### 3. Inne typy odsetek
+### 4. Odsetki w transakcjach handlowych
 
-**Stan (2026-12-16): 3a zrobione, build i testy zielone (sprawdzone przez użytkownika). 3b zrobione (kod, testy i README), build i testy zielone (sprawdzone przez użytkownika). Transakcje handlowe wydzielone do osobnego punktu 4.**
+**Stan (2026-12-16): zrobione (plan zaakceptowany, decyzja 4: dodatek zależy od dnia naliczania odsetek, bez daty umowy). Kod, testy i README gotowe, build i testy zielone (sprawdzone przez użytkownika).**
 
-**3a (zrobione).** Nowy publiczny `enum InterestType` (domyślnie `StatutoryDelay`) i właściwość `InterestCalculationInput.InterestType`. Stopa roczna to `(stopa referencyjna + dodatek) × mnożnik`: za opóźnienie dodatek 5,5 p.p., kapitałowe 3,5 p.p., maksymalne mnożnik 2 (art. 359 § 2 i 2¹ oraz art. 481 § 2 i 2¹ KC). `StatutoryInterestMath.Calculate` ma przeciążenie z rodzajem, stara sygnatura deleguje do niego z `StatutoryDelay`, więc dotychczasowe wyniki się nie zmieniają. Dni (365/366), zaokrąglanie osobno dla każdej stopy i zakres od 2016-01-01 bez zmian. Dla maksymalnych przyjęto obie odmiany (kapitałowe i za opóźnienie).
+Podstawa: ustawa z 8.03.2013 o przeciwdziałaniu nadmiernym opóźnieniom w transakcjach handlowych (tekst jednolity powołany w obwieszczeniu M.P. 2026 poz. 642 jako Dz. U. z 2023 r. poz. 1790). Sprawdzone w tekście jednolitym z 2023 r. (Dz. U. 2023 poz. 711), w tekście z 2018 r. (Dz. U. 2019 poz. 118) i w obwieszczeniu o stawce na drugie półrocze 2026 r.
 
-**3b (zrobione 2026-12-16): odsetki podatkowe (Ordynacja podatkowa).** Ustalenia z przepisów, które różnią się od pierwotnego założenia ("dwukrotność lombardowej"):
+Ustalenia z przepisów:
 
-- Stawka podstawowa (art. 56 § 1 OP) to 200% podstawowej stopy lombardowej NBP plus 2 p.p., nie mniej niż 8% (przy obecnej lombardowej 4,25% daje to 10,5%). Obniżona (art. 56a) to 50%, a podwyższona (art. 56b, tylko VAT i akcyza) to 150% stawki podstawowej; minimum 8% dotyczy stawki podstawowej, nie obniżonej. Stawka zmienia się od dnia zmiany stopy lombardowej (art. 56c).
-- Wzór z rozporządzenia Ministra Finansów z 22.08.2005: `kwota × dni × stawka / 365`, **zawsze 365, także w roku przestępnym** (w odsetkach cywilnych dzielimy przez 366). Przy zmianie stawki liczymy odrębnie za każdy okres, a **zaokrąglamy dopiero sumę, do pełnych złotych** (art. 63 § 1 OP: końcówki poniżej 50 groszy pomijamy, od 50 groszy podwyższamy). Odsetki cywilne zaokrąglamy do groszy osobno dla każdej stopy.
-- Dni: od dnia następnego po terminie do dnia zapłaty włącznie, jak dotąd.
-- Termin przypadający na dzień wolny lub sobotę przesuwa się na następny dzień roboczy również w 2016 r. (art. 12 § 5 OP; w KC sobota przesuwa dopiero od 2017 r.). Do potwierdzenia w tekście przepisu przy wdrażaniu.
+- **Stawka (art. 4 pkt 3):** stopa referencyjna NBP + 10 p.p.; gdy dłużnikiem jest publiczny podmiot leczniczy, + 8 p.p. Do końca 2019 r. dodatek wynosił 8 p.p. dla każdego dłużnika (art. 4 pkt 3 w brzmieniu z tekstu z 2018 r.). Nie ma tu odsetek maksymalnych ani mnożnika, a art. 481 § 2 KC się nie stosuje (art. 4a).
+- **Stopa na całe półrocze (art. 11b):** do odsetek za okres 1.01-30.06 stosuje się stopę referencyjną obowiązującą 1 stycznia, a do odsetek za okres 1.07-31.12 stopę obowiązującą 1 lipca. Zmiana stopy w trakcie półrocza nic nie zmienia (przykład: w 2020 r. stawka 11,5% obowiązywała do 30.06 mimo trzech obniżek stopy referencyjnej, od 1.07.2020 wyniosła 10,1%). Art. 11b jest już w tekście z 2018 r., więc dotyczy całego zakresu biblioteki od 2016 r.
+- **Ogłaszanie stawki (art. 11c):** minister ogłasza stawkę w M.P. dwa razy w roku; wartości z obwieszczeń nadają się na przypadki testowe (2025: 15,75% i 15,25%; 2026: 14% i 13,75%, a dla podmiotu leczniczego w II półroczu 2026 11,75%).
+- **Dni i zaokrąglanie:** ustawa nie podaje podstawy roku ani zasad zaokrąglania. Przyjmujemy to samo, co w odsetkach cywilnych: rzeczywista liczba dni, dzielnik 365 albo 366 zależnie od roku, zaokrąglenie do groszy (połówki w górę) osobno dla każdego okresu o stałej stopie, czyli tu osobno dla każdego półrocza.
+- **Początek naliczania:** art. 7 ust. 1 - od dnia wymagalności, czyli od dnia następnego po terminie z umowy (jak dotąd: `DateStart` to ostatni dzień terminu); art. 5 i art. 6 ust. 1 - po upływie 30 dni od spełnienia świadczenia (i doręczenia faktury); art. 7 ust. 3 - po upływie 60 dni od doręczenia faktury, gdy termin z umowy jest zbyt długi; art. 8 - dla podmiotów publicznych 30 dni, dla leczniczych 60. Wyznaczenie dnia, od którego liczymy, zostaje po stronie wywołującego (wystarczy dodać 30 albo 60 dni do daty zdarzenia); opiszemy to w README tabelką. Przesuwanie terminu na dzień roboczy działa jak dotąd.
+- **Przepis przejściowy (ustawa z 19.07.2019, art. 20):** ust. 1 mówi, że do transakcji zawartych przed 1.01.2020 stosuje się przepisy dotychczasowe, a ust. 3, że nowe brzmienie art. 4 pkt 3 (10 p.p.) stosuje się do odsetek, które stały się wymagalne po 1.01.2020. Obu przepisów nie da się pogodzić bez daty zawarcia umowy, której biblioteka nie zna (patrz decyzja 4).
 
-Zakres:
+Decyzje do zatwierdzenia:
 
-- Stopa lombardowa: `ReferenceRateEntry` i `InterestRatePeriod` dostają `LombardRatePercent`; `NbpReferenceRateXmlParser` czyta `lom` z archiwum i z pliku z bieżącymi stopami, `RateHistory` je waliduje (zakres i maksymalny skok, po sprawdzeniu archiwum), `NbpReferenceRateSource` scala. Dotychczasowe konstruktory zostają, żeby nie psuć publicznego API; testy parsera, scalania i walidacji.
-- Nowe wartości `InterestType`: `TaxBasic`, `TaxReduced`, `TaxIncreased`. Wywołujący sam wybiera odmianę, bo warunki jej stosowania (korekta deklaracji, VAT/akcyza) zależą od sprawy.
-- Osobna arytmetyka (np. `TaxInterestMath`), bo reguły dni i zaokrąglania są inne niż w KC; wynik to pełne złote. Zakres od 2016-01-01 zostaje.
-- Przesuwanie terminu dla odsetek podatkowych: soboty także w 2016 r. (osobny parametr w `PolishHolidays`).
-- Poza zakresem (opisane w README): art. 54 OP (nienaliczanie odsetek poniżej progu zależnego od opłaty pocztowej), warunki stosowania stawki obniżonej i podwyższonej, odsetki od zaliczek na podatek (inny dzień końca naliczania), opłata prolongacyjna.
-- Testy: rozpisane ręcznie przypadki dla każdej odmiany (stawka stała, zmiana lombardowej w trakcie okresu, rok przestępny z dzieleniem przez 365, zaokrąglenie sumy do złotych na granicy 50 groszy, minimum 8%).
+1. **Interfejs.** Dwie nowe wartości `InterestType`: `CommercialTransaction` (+10 p.p., wartość 7) i `CommercialTransactionPublicHealthcare` (+8 p.p., wartość 8; dłużnik to publiczny podmiot leczniczy); wartości 4-6 zajmują rodzaje podatkowe. `InterestCalculationInput` bez nowych pól, `LocalInterestCalculator` wybiera silnik według rodzaju. Dotychczasowe wyniki odsetek ustawowych nie zmieniają się.
+2. **Silnik.** Nowa publiczna klasa statyczna `CommercialInterestMath` obok `StatutoryInterestMath`. Wspólne drobiazgi (sprawdzenie posortowania stóp, szukanie stopy na dany dzień, zaokrąglanie, `FirstSupportedDate`) udostępniamy jako `internal` bez zmiany zachowania istniejącej klasy.
+3. **Algorytm.** Okres od dnia następnego po terminie do dnia wpłaty włącznie dzielimy na części na granicach półroczy (30.06/1.07 i 31.12/1.01). Dla każdej części: stopa roczna = (stopa referencyjna z dnia 1 stycznia albo 1 lipca tego półrocza + dodatek) / 100, także gdy okres zaczyna się w środku półrocza; odsetki = kwota × stopa × dni / dni_w_roku, zaokrąglone do groszy; wynik to suma części. Stopa wchodząca w życie dokładnie 1 stycznia albo 1 lipca liczy się jako obowiązująca tego dnia. Brak stopy na ten dzień daje `BusinessException` jak w istniejącej arytmetyce. Okres zaczynający się przed 2016-01-01 nadal jest odrzucany.
+4. **Granica 8 i 10 p.p.** Rekomendacja: dodatek zależy od dnia, za który naliczamy odsetki (do 31.12.2019 - 8 p.p., od 1.01.2020 - 10 p.p., a dla leczniczego zawsze 8 p.p.), nie od daty umowy; zgodne z art. 20 ust. 3 i z jedną stawką ogłaszaną na półrocze. Dla transakcji zawartych przed 2020 r. z odsetkami po 2020 r. może to dać wynik inny niż przy czytaniu art. 20 ust. 1, co opiszemy w README. Alternatywa: opcjonalne pole z datą zawarcia umowy; odradzam, bo komplikuje API dla przypadku sprzed siedmiu lat.
+5. **Poza zakresem (README):** odsetki umowne wyższe od ustawowych (art. 7 ust. 1), wyznaczanie dnia początku naliczania (30/60 dni, doręczenie faktury), płatności częściowe (art. 11: wywołujący liczy każdą część osobno), wyłączenia z art. 3 (upadłość, restrukturyzacja), umowy bankowe. Do rozważenia jako osobny punkt: rekompensata za koszty odzyskiwania należności 40/70/100 euro (art. 10; wymaga średniego kursu euro NBP z ostatniego dnia roboczego miesiąca poprzedzającego wymagalność, czyli nowego źródła danych).
+
+Testy (xunit, net11.0), kwoty rozpisane ręcznie, a stopy sprawdzone w archiwum NBP przed wpisaniem do testów:
+
+- II półrocze 2026: 8 000 zł, termin 10.07.2026, wpłata 9.08.2026, 30 dni po 13,75% / 365 = 90,41 zł; to samo dla podmiotu leczniczego i 10 000 zł (11,75%) = 96,58 zł.
+- I półrocze 2026: 20 000 zł, termin 16.02.2026, wpłata 2.04.2026, 45 dni po 14% / 365 = 345,21 zł.
+- Przejście przez półrocze: 10 000 zł, termin 25.06.2026, wpłata 10.07.2026: 5 dni po 14% (19,18 zł) + 10 dni po 13,75% (37,67 zł) = 56,85 zł.
+- Przejście przez rok: 10 000 zł, termin 22.12.2025, wpłata 8.01.2026: 9 dni po 15,25% (37,60 zł) + 8 dni po 14% (30,68 zł) = 68,28 zł.
+- Zmiana stopy w trakcie półrocza nie wpływa: 10 000 zł, termin 2.03.2020, wpłata 15.04.2020, 44 dni po 11,5% / 366 = 138,25 zł mimo obniżek stopy 18.03 i 9.04.2020.
+- Rok przestępny (dzielnik 366) w I półroczu 2024.
+- Do końca 2019 (8 p.p.): 10 000 zł, termin 10.05.2019, wpłata 10.06.2019, 31 dni po 9,5% / 365 = 80,68 zł; przejście 2019/2020 (decyzja 4): termin 20.12.2019, wpłata 10.01.2020: 11 dni po 9,5% (28,63 zł) + 10 dni po 11,5% / 366 (31,42 zł) = 60,05 zł.
+- Przesunięcie terminu przypadającego w sobotę lub święto (flaga `ShiftDeadlineForHolidays`) oraz jej wyłączenie.
+- Błędy: brak stopy na 1 stycznia lub 1 lipca, okres przed 2016, nieznany rodzaj, kwota niedodatnia (wynik 0), wpłata w terminie (wynik 0), niesortowane stopy.
+- Kalkulator: wybór silnika według rodzaju, stopy online (ten sam kod, inne źródło), odsetki ustawowe za opóźnienie bez zmian (istniejące testy muszą przejść bez poprawek).
+
+Kolejność wdrożenia po akceptacji: (1) wspólne drobiazgi jako `internal` i `CommercialInterestMath` z testami arytmetyki; (2) nowe wartości `InterestType` i podłączenie w `LocalInterestCalculator` z testami; (3) README (sekcja o transakcjach handlowych, tabela początku naliczania, zastrzeżenie z decyzji 4, lista poza zakresem) i oznaczenie punktu jako zrobiony.
+
+Wpływ na inne punkty: brak. Punkt 3b (odsetki podatkowe) korzysta z innych danych (stopa lombardowa), punkty 21 i 22 nie zależą od typu odsetek.
 
 ### 22. Podział na dwie biblioteki: PolishHolidays i PolishInterest
 
