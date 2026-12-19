@@ -25,12 +25,13 @@ namespace PolishInterest
 
         /// <summary>
         /// Czy przesunąć termin płatności, gdy wypada w dzień wolny od pracy (art. 115 KC): termin upływa wtedy następnego dnia
-        /// roboczego, czyli takiego, który nie jest świętem, niedzielą ani (od 2017 r.) sobotą (zobacz <see cref="PolishHolidays"/>).
+        /// roboczego, czyli takiego, który nie jest świętem, niedzielą ani (od 2017 r.) sobotą.
         /// Domyślnie <c>true</c>, bo tak stanowią przepisy. Gdy <c>false</c>, odsetki liczymy od dnia następnego po terminie
         /// podanym w <see cref="DateStart"/>, bez żadnych przesunięć.
         /// </summary>
         public bool ShiftDeadlineForHolidays { get; set; } = true;
 
+        /// <summary>Zwraca kopię danych wejściowych, którą można zmieniać bez wpływu na oryginał.</summary>
         public InterestCalculationInput Clone()
         {
             return (InterestCalculationInput)MemberwiseClone();

@@ -9,7 +9,7 @@ namespace PolishInterest
     /// Implementacja ma zwrócić całą historię, jaką udostępnia źródło, albo rzucić wyjątek, gdy nie da się jej pobrać
     /// lub zrozumieć - pusty wynik traktujemy jak błąd, nie jak "brak zmian".
     /// </summary>
-    public interface IReferenceRateSource
+    internal interface IReferenceRateSource
     {
         /// <summary>Krótka nazwa źródła, np. "NBP".</summary>
         string Name { get; }

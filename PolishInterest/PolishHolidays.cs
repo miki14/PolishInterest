@@ -13,7 +13,7 @@ namespace PolishInterest
     /// zawsze, a sobota przesuwa termin dopiero od 1 stycznia 2017 r. (wcześniej art. 115 KC wymieniał tylko dni ustawowo wolne
     /// od pracy, a sobota do nich nie należała).
     /// </remarks>
-    public static class PolishHolidays
+    internal static class PolishHolidays
     {
         // Pierwszy rok, w którym 6 stycznia (Objawienie Pańskie) jest dniem ustawowo wolnym od pracy.
         private const int EpiphanyFirstYear = 2011;

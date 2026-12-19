@@ -52,6 +52,7 @@ namespace PolishInterest
             return new NbpRateProvider(new NbpReferenceRateSource(), options.OnlineCacheDuration);
         }
 
+        /// <inheritdoc/>
         public async Task<decimal> CalculateInterestAsync(InterestCalculationInput input)
         {
             if (input == null)

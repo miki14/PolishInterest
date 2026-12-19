@@ -15,7 +15,7 @@ namespace PolishInterest
     /// a nie pominięty wpis - lepiej zgłosić problem niż cicho zgubić stopę. Oprócz stopy referencyjnej czyta też podstawową
     /// stopę lombardową (<c>lom</c>); jej brak nie jest błędem (wpis dostaje wtedy <c>null</c>), ale zły format już tak.
     /// </summary>
-    public static class NbpReferenceRateXmlParser
+    internal static class NbpReferenceRateXmlParser
     {
         private const string ReferenceRateId = "ref";
         private const string LombardRateId = "lom";

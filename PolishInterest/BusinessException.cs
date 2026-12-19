@@ -8,8 +8,13 @@ namespace PolishInterest
     /// </summary>
     public class BusinessException : Exception
     {
+        /// <summary>Tworzy wyjątek z komunikatem dla użytkownika.</summary>
+        /// <param name="message">Komunikat po polsku, nadający się do pokazania użytkownikowi.</param>
         public BusinessException(string message) : base(message) { }
 
+        /// <summary>Tworzy wyjątek z komunikatem dla użytkownika i wyjątkiem, który go wywołał.</summary>
+        /// <param name="message">Komunikat po polsku, nadający się do pokazania użytkownikowi.</param>
+        /// <param name="innerException">Wyjątek, który spowodował ten błąd.</param>
         public BusinessException(string message, Exception innerException) : base(message, innerException) { }
     }
 }

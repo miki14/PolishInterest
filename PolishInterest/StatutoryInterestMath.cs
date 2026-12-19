@@ -35,9 +35,8 @@ namespace PolishInterest
         /// <c>kwota × (stopa referencyjna + dodatek) × mnożnik / 100 × dni / dni_w_roku</c>, gdzie dodatek i mnożnik zależą od rodzaju
         /// odsetek (zobacz <see cref="InterestType"/>; dla odsetek ustawowych za opóźnienie dodatek to 5,5, a mnożnik 1),
         /// a dni_w_roku to 365 albo 366 zależnie od roku, w którym przypada odcinek. Odcinki o tej samej stopie (także po obu stronach 1 stycznia) sumujemy bez
-        /// zaokrąglania, a dopiero sumę dla każdej stopy zaokrąglamy do groszy (połówki w górę) i sumujemy. Tak liczył gofin
-        /// (zaokrąglanie osobno dla każdego okresu o stałej stopie), więc wyniki zgadzają się z jego odsetkami
-        /// co do grosza także przy zmianie stopy w trakcie okresu.
+        /// zaokrąglania, a dopiero sumę dla każdej stopy zaokrąglamy do groszy (połówki w górę) i sumujemy. Zaokrąglamy więc osobno każdy okres o stałej stopie,
+        /// a nie osobno każdy odcinek (np. po obu stronach 1 stycznia).
         /// Zwraca 0, gdy <paramref name="dateStart"/> nie jest wcześniejsza niż <paramref name="dateEnd"/> albo kwota nie jest dodatnia.
         /// </remarks>
         /// <param name="rates">Stopy posortowane rosnąco po <see cref="InterestRatePeriod.ValidFrom"/>, bez powtórzeń dat.</param>

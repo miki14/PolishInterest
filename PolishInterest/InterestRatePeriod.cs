@@ -9,8 +9,15 @@ namespace PolishInterest
     /// </summary>
     public sealed record InterestRatePeriod
     {
+        /// <summary>Tworzy okres ze stopą referencyjną, bez stopy lombardowej (odsetków podatkowych nie da się wtedy policzyć).</summary>
+        /// <param name="validFrom">Pierwszy dzień obowiązywania stopy (część z godziną jest odcinana).</param>
+        /// <param name="referenceRatePercent">Stopa referencyjna NBP w procentach.</param>
         public InterestRatePeriod(DateTime validFrom, decimal referenceRatePercent) : this(validFrom, referenceRatePercent, null) { }
 
+        /// <summary>Tworzy okres ze stopą referencyjną i (opcjonalnie) podstawową stopą lombardową.</summary>
+        /// <param name="validFrom">Pierwszy dzień obowiązywania stóp (część z godziną jest odcinana).</param>
+        /// <param name="referenceRatePercent">Stopa referencyjna NBP w procentach.</param>
+        /// <param name="lombardRatePercent">Podstawowa stopa lombardowa NBP w procentach albo <c>null</c>, gdy nie jest znana.</param>
         public InterestRatePeriod(DateTime validFrom, decimal referenceRatePercent, decimal? lombardRatePercent)
         {
             ValidFrom = validFrom.Date;

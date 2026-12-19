@@ -5,7 +5,15 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
     <PackageId>PolishInterest</PackageId>
-    <Version>0.1.0</Version>
+    <Version>1.0.0</Version>
+    <Authors>Michał Gołacki</Authors>
+    <Copyright>Copyright (c) 2026 Michał Gołacki</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/miki14/PolishInterest</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/miki14/PolishInterest</PackageProjectUrl>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <Description>Biblioteka do liczenia odsetek zgodnie z polskimi przepisami.</Description>
     <PackageTags>odsetki;interest;polska;poland;finance</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
@@ -24,6 +32,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="PolishInterest.Tests" />
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="8.0.0" PrivateAssets="All" />
   </ItemGroup>
 
 </Project>

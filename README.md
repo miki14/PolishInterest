@@ -1,6 +1,12 @@
 # PolishInterest
 Biblioteka .NET do liczenia odsetek zgodnie z polskimi przepisami. Obecnie liczy odsetki ustawowe i maksymalne z Kodeksu cywilnego (domyślnie ustawowe za opóźnienie, art. 481 KC) oraz odsetki za opóźnienie w transakcjach handlowych na podstawie historii stóp referencyjnych NBP, a także odsetki za zwłokę od zaległości podatkowych (Ordynacja podatkowa) na podstawie stopy lombardowej NBP. Działa bez internetu (stopy są zaszyte w bibliotece), a na żądanie może pobrać aktualne stopy z NBP.
 
+## Instalacja
+
+```
+dotnet add package PolishInterest
+```
+
 ## Użycie
 
 Odsetki liczy `IInterestCalculator`; gotowa implementacja to `LocalInterestCalculator`. Kalkulator warto utworzyć raz i używać ponownie (np. jako singleton), bo pobrane z NBP stopy są trzymane w pamięci instancji. Źródło stóp wybiera się raz, przy tworzeniu kalkulatora (zobacz niżej "Konstruktory kalkulatora").
@@ -183,7 +189,7 @@ Poza zakresem biblioteki: próg, poniżej którego odsetek się nie nalicza (art
 
 Zgodnie z art. 115 KC, jeśli koniec terminu przypada na dzień ustawowo wolny od pracy, termin upływa następnego dnia, który nie jest dniem wolnym. Odsetki liczymy wtedy od dnia następnego po przesuniętym terminie, a wpłata w przesuniętym terminie jest wpłatą w terminie (odsetki `0`).
 
-Za dzień wolny uznajemy (klasa `PolishHolidays`, liczona w kodzie, bez internetu i bez zależności):
+Za dzień wolny uznajemy (kalendarz liczony w kodzie, bez internetu i bez zależności):
 
 - niedziele oraz soboty od 1 stycznia 2017 r. (w 2016 r. sobota jeszcze terminu nie przesuwała),
 - święta stałe: 1.01, 6.01 (od 2011 r.), 1.05, 3.05, 15.08, 1.11, 11.11, 24.12 (od 2025 r.), 25.12, 26.12,
@@ -192,7 +198,8 @@ Za dzień wolny uznajemy (klasa `PolishHolidays`, liczona w kodzie, bez internet
 Gdy dni wolne następują po sobie, termin przesuwa się za cały ciąg, np. termin 24.12.2025 daje poniedziałek 29.12.2025.
 
 Przesuwanie jest domyślnie włączone. Żeby liczyć odsetki od terminu podanego dosłownie, ustaw `InterestCalculationInput.ShiftDeadlineForHolidays = false`.
-`PolishHolidays` jest publiczna, więc można jej użyć osobno: `IsPublicHoliday`, `IsNonBusinessDay`, `ShiftToNextBusinessDay`, `GetEasterSunday`. Przeciążenia `IsNonBusinessDay` i `ShiftToNextBusinessDay` z parametrem `saturdayAlwaysNonBusiness: true` traktują sobotę jako dzień wolny we wszystkich latach (tak jak w prawie podatkowym); używa ich liczenie odsetek podatkowych.
+
+Kalendarz dni wolnych jest wewnętrzną częścią biblioteki i nie należy do jej publicznego API. Dla odsetek podatkowych sobota jest dniem wolnym we wszystkich latach (tak jak w prawie podatkowym), także przed 2017 r.
 
 ## Stopy procentowe NBP
 
@@ -214,16 +221,30 @@ Pobrane stopy są trzymane w pamięci przez `OnlineCacheDuration` (domyślnie go
 - `StatutoryInterestMath` - arytmetyka odsetek ustawowych i maksymalnych z Kodeksu cywilnego.
 - `CommercialInterestMath` - arytmetyka odsetek w transakcjach handlowych (stopa z pierwszego dnia półrocza).
 - `TaxInterestMath` - arytmetyka odsetek podatkowych.
-- `PolishHolidays` - polskie dni wolne od pracy i przesuwanie terminu na następny dzień roboczy.
+- Kalendarz polskich dni wolnych od pracy i przesuwanie terminu na następny dzień roboczy (klasa wewnętrzna, nie jest częścią publicznego API).
 - `IInterestRateProvider` - źródło historii stóp; implementacje: `EmbeddedRateProvider` (zaszyte archiwum) i `NbpRateProvider` (NBP, z pamięcią podręczną).
 - `InterestRatePeriod` - stopa referencyjna (i opcjonalnie lombardowa) obowiązująca od danego dnia.
-- `IReferenceRateSource`, `NbpReferenceRateSource`, `NbpReferenceRateXmlParser` - pobieranie i parsowanie plików NBP.
+- Pobieranie i parsowanie plików NBP (klasy wewnętrzne, nie są częścią publicznego API).
 - `RateHistory` - sprawdzanie wiarygodności stóp (wewnętrzne).
 - `BusinessException` - błędy wynikające z danych (np. brak stopy).
 
 ## Platformy
 
 `netstandard2.0` (m.in. .NET Framework 4.6.1 i nowszy, .NET Core 2.0 i nowszy, .NET 5 i nowsze, w tym .NET 11). Biblioteka jest wydawana tylko w jednej wersji.
+
+### Pobieranie stóp z NBP na .NET Framework
+
+Domyślny tryb (zaszyte archiwum stóp, bez internetu) działa na wszystkich wymienionych platformach. Pobieranie stóp z NBP (`UseOnlineRates = true` albo `NbpRateProvider`) wymaga jednak TLS 1.2. Aplikacje na .NET Framework 4.7 i nowszym używają domyślnych ustawień systemu, więc nie trzeba nic robić. Aplikacje celujące w starszą wersję .NET Framework (4.6.x) mogą mieć TLS 1.2 domyślnie wyłączony; wtedy należy włączyć go raz, na starcie aplikacji:
+
+```csharp
+ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+```
+
+Biblioteka sama tego nie robi, bo to ustawienie dotyczy całego procesu, a nie tylko tej biblioteki.
+
+## Licencja
+
+MIT (zobacz plik `LICENSE`).
 
 ## Budowanie
 

@@ -21,12 +21,13 @@ namespace PolishInterest
         /// albo liczyć ze stopami pobranymi z NBP (<see cref="LocalInterestCalculatorOptions.UseOnlineRates"/>).
         /// Wartość jest ustawiana przy każdej aktualizacji zaszytych stóp.
         /// </summary>
-        public static readonly DateTime VerifiedUpTo = new DateTime(2026, 12, 14);
+        public static readonly DateTime VerifiedUpTo = new DateTime(2026, 12, 19);
 
         // Zaszyte dane się nie zmieniają, więc wystarczy wczytać je i sprawdzić raz.
         private static readonly Lazy<IReadOnlyList<InterestRatePeriod>> Rates =
             new Lazy<IReadOnlyList<InterestRatePeriod>>(Load);
 
+        /// <inheritdoc/>
         public Task<IReadOnlyList<InterestRatePeriod>> GetRatesAsync()
         {
             try

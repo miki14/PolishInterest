@@ -12,7 +12,7 @@ namespace PolishInterest
     /// z bieżącymi stopami - dzięki temu nowa stopa jest widoczna, nawet jeśli archiwum NBP zostanie uzupełnione z opóźnieniem,
     /// a rozbieżność między plikami jest zgłaszana jako błąd.
     /// </summary>
-    public sealed class NbpReferenceRateSource : IReferenceRateSource
+    internal sealed class NbpReferenceRateSource : IReferenceRateSource
     {
         public const string ArchiveUrl = "https://static.nbp.pl/dane/stopy/stopy_procentowe_archiwum.xml";
         public const string CurrentUrl = "https://static.nbp.pl/dane/stopy/stopy_procentowe.xml";

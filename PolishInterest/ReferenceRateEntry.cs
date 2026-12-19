@@ -7,7 +7,7 @@ namespace PolishInterest
     /// jeśli źródło ją podaje, podstawowa stopa lombardowa (potrzebna do odsetek podatkowych).
     /// Data jest zawsze bez godziny (konstruktor odcina część czasu).
     /// </summary>
-    public sealed record ReferenceRateEntry
+    internal sealed record ReferenceRateEntry
     {
         public ReferenceRateEntry(DateTime validFrom, decimal referenceRatePercent) : this(validFrom, referenceRatePercent, null) { }
 

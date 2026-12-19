@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 namespace PolishInterest
 {
     /// <summary>
-    /// Dostawca stóp referencyjnych pobieranych z NBP (przez <see cref="IReferenceRateSource"/>). Pobrane dane są
+    /// Dostawca stóp referencyjnych pobieranych z NBP (pliki XML na static.nbp.pl). Pobrane dane są
     /// sprawdzane (zakres stóp, skoki, powtórzone daty), a przy awarii źródła albo błędnych danych zgłaszany jest wyjątek -
     /// dostawca nie cofa się po cichu do starszych stóp.
     /// </summary>
@@ -42,11 +42,16 @@ namespace PolishInterest
         /// <summary>Pobiera stopy z plików NBP na static.nbp.pl i trzyma je w pamięci przez <see cref="DefaultCacheDuration"/>.</summary>
         public NbpRateProvider() : this(new NbpReferenceRateSource(), DefaultCacheDuration) { }
 
-        public NbpRateProvider(IReferenceRateSource source) : this(source, DefaultCacheDuration) { }
+        /// <summary>Pobiera stopy z plików NBP na static.nbp.pl i trzyma je w pamięci przez podany czas.</summary>
+        /// <param name="cacheDuration">Jak długo trzymać pobrane stopy w pamięci; <see cref="TimeSpan.Zero"/> wyłącza pamięć podręczną.</param>
+        /// <exception cref="ArgumentOutOfRangeException">Czas pamięci podręcznej jest ujemny.</exception>
+        public NbpRateProvider(TimeSpan cacheDuration) : this(new NbpReferenceRateSource(), cacheDuration) { }
+
+        internal NbpRateProvider(IReferenceRateSource source) : this(source, DefaultCacheDuration) { }
 
         /// <param name="source">Źródło stóp (np. <see cref="NbpReferenceRateSource"/>).</param>
         /// <param name="cacheDuration">Jak długo trzymać pobrane stopy w pamięci; <see cref="TimeSpan.Zero"/> wyłącza pamięć podręczną.</param>
-        public NbpRateProvider(IReferenceRateSource source, TimeSpan cacheDuration) : this(source, cacheDuration, () => DateTime.UtcNow) { }
+        internal NbpRateProvider(IReferenceRateSource source, TimeSpan cacheDuration) : this(source, cacheDuration, () => DateTime.UtcNow) { }
 
         internal NbpRateProvider(IReferenceRateSource source, TimeSpan cacheDuration, Func<DateTime> utcNow)
         {
@@ -61,6 +66,7 @@ namespace PolishInterest
             _utcNow = utcNow;
         }
 
+        /// <inheritdoc/>
         public async Task<IReadOnlyList<InterestRatePeriod>> GetRatesAsync()
         {
             if (_cacheDuration == TimeSpan.Zero)
