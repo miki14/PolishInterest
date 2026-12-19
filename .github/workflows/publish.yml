@@ -1,0 +1,271 @@
+name: Publish NuGet
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'docs/**'
+
+# Zapobiega równoczesnemu wykonywaniu kilku publikacji.
+# Kolejny workflow poczeka na zakończenie poprzedniego.
+concurrency:
+  group: publish-nuget
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+# Domyślnie tylko odczyt; zadania, które potrzebują więcej, ustawiają uprawnienia same.
+permissions:
+  contents: read
+
+jobs:
+
+  # ============================================================
+  # TESTY
+  # ============================================================
+
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      # Testy działają na net11.0; sama biblioteka jest w wersji netstandard2.0.
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Restore
+        run: dotnet restore PolishInterest.slnx
+
+      - name: Build
+        run: dotnet build PolishInterest.slnx --configuration Release --no-restore
+
+      - name: Run tests
+        run: dotnet test PolishInterest.slnx --configuration Release --no-build
+
+
+  # ============================================================
+  # WYLICZENIE NASTĘPNEJ WERSJI (bez commita i tagu)
+  # ============================================================
+  # Commit z podbiciem wersji i tag powstają dopiero w jobie tag-version, po udanej publikacji na NuGet,
+  # żeby nieudane przebiegi nie zużywały numerów wersji.
+  #
+  # Zasada: bierzemy najwyższy tag v.X.Y.Z (końcowy czwarty człon, np. w v.1.0.0.0, ignorujemy) i wersję z PolishInterest.csproj.
+  # Jeśli wersja z csproj jest wyższa niż ostatni tag, publikujemy dokładnie ją (tak podbijamy ręcznie minor albo major),
+  # w przeciwnym razie zwiększamy o 1 numer poprawkowy ostatniego tagu.
+
+  version:
+    runs-on: ubuntu-latest
+    needs: test
+
+    outputs:
+      version: ${{ steps.version.outputs.VERSION }}
+      tag: ${{ steps.version.outputs.TAG }}
+
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Calculate next version
+        id: version
+        shell: pwsh
+        run: |
+
+          git fetch --tags --force
+
+          # ----------------------------------------------------
+          # Wersja z csproj
+          # ----------------------------------------------------
+
+          $csproj = "PolishInterest/PolishInterest.csproj"
+          $match = [regex]::Match((Get-Content $csproj -Raw), '<Version>(\d+)\.(\d+)\.(\d+)</Version>')
+
+          if (-not $match.Success) {
+            throw "Nie znaleziono elementu <Version> w formacie X.Y.Z w $csproj."
+          }
+
+          $projectVersion = [version]::new([int]$match.Groups[1].Value, [int]$match.Groups[2].Value, [int]$match.Groups[3].Value)
+
+          # ----------------------------------------------------
+          # Najwyższy tag w formacie v.X.Y.Z (albo v.X.Y.Z.R)
+          # ----------------------------------------------------
+
+          $latest = $null
+
+          foreach ($tag in (git tag --list "v.*")) {
+            if ($tag -match '^v\.(\d+)\.(\d+)\.(\d+)(\.\d+)?$') {
+              $candidate = [version]::new([int]$Matches[1], [int]$Matches[2], [int]$Matches[3])
+
+              if ($null -eq $latest -or $candidate -gt $latest) {
+                $latest = $candidate
+              }
+            }
+          }
+
+          if ($null -eq $latest) {
+            Write-Host "Brak tagów - publikujemy wersję z csproj: $projectVersion"
+            $newVersion = $projectVersion
+          }
+          else {
+            Write-Host "Najwyższy tag: v.$latest, wersja w csproj: $projectVersion"
+
+            if ($projectVersion -gt $latest) {
+              $newVersion = $projectVersion
+            }
+            else {
+              $newVersion = [version]::new($latest.Major, $latest.Minor, $latest.Build + 1)
+            }
+          }
+
+          $newTag = "v.$newVersion"
+
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "VERSION=$newVersion" -Encoding utf8
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "TAG=$newTag" -Encoding utf8
+
+          Write-Host ""
+          Write-Host "========================================"
+          Write-Host "Wersja do publikacji: $newVersion"
+          Write-Host "Tag (po udanej publikacji): $newTag"
+          Write-Host "========================================"
+
+
+  # ============================================================
+  # PUBLIKACJA NA NUGET (Trusted Publishing)
+  # ============================================================
+
+  publish-nuget:
+    runs-on: ubuntu-latest
+    needs: version
+
+    permissions:
+      contents: read
+      id-token: write # wymagane do wymiany tokenu OIDC GitHuba na tymczasowy klucz NuGet
+
+    steps:
+
+      # Commit, który przeszedł testy (github.sha). Wersję przekazujemy tylko do pakowania, bez commita.
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Pack
+        run: >
+          dotnet pack PolishInterest/PolishInterest.csproj
+          --configuration Release
+          -p:Version=${{ needs.version.outputs.version }}
+          -p:ContinuousIntegrationBuild=true
+          --output artifacts
+
+      # Klucz jest jednorazowy i krótko ważny, więc logujemy się tuż przed publikacją.
+      - name: NuGet login (OIDC)
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: Miki14
+
+      # Razem z paczką .nupkg wypychane są symbole (.snupkg) z tego samego katalogu.
+      - name: Push to nuget.org
+        run: >
+          dotnet nuget push "artifacts/*.nupkg"
+          --api-key "${{ steps.login.outputs.NUGET_API_KEY }}"
+          --source https://api.nuget.org/v3/index.json
+          --skip-duplicate
+
+
+  # ============================================================
+  # COMMIT WERSJI + TAG (dopiero po udanej publikacji na NuGet)
+  # ============================================================
+
+  tag-version:
+    runs-on: ubuntu-latest
+    needs: [version, publish-nuget]
+
+    permissions:
+      contents: write
+
+    steps:
+
+      # Ten sam commit, który został opublikowany (github.sha).
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Commit version bump and tag
+        shell: pwsh
+        run: |
+
+          $version = "${{ needs.version.outputs.version }}"
+          $newTag  = "${{ needs.version.outputs.tag }}"
+
+          # Natywne polecenia nie przerywają skryptu same z siebie, więc po każdym sprawdzamy kod wyjścia.
+          function Invoke-Git {
+            git @args
+            if ($LASTEXITCODE -ne 0) {
+              throw "git $($args -join ' ') zakończył się kodem $LASTEXITCODE"
+            }
+          }
+
+          # ----------------------------------------------------
+          # Przerwij, jeśli main poszedł do przodu od czasu testów/publikacji
+          # (commit z wersją nie wyląduje wtedy na opublikowanym kodzie)
+          # ----------------------------------------------------
+
+          Invoke-Git fetch origin main --tags --force
+
+          $head = git rev-parse HEAD
+          $remoteMain = git rev-parse origin/main
+
+          if ($head -ne $remoteMain) {
+            throw "main zmienił się w trakcie publikacji (HEAD $head, origin/main $remoteMain). Wersja $version jest opublikowana na NuGet, ale commit i tag $newTag NIE zostały utworzone - dodaj je ręcznie."
+          }
+
+          # ----------------------------------------------------
+          # Wpisz wersję do csproj
+          # ----------------------------------------------------
+
+          $csproj = "PolishInterest/PolishInterest.csproj"
+          $content = Get-Content $csproj -Raw
+
+          $updated = [regex]::new('<Version>[^<]*</Version>').Replace($content, "<Version>$version</Version>", 1)
+
+          if ($updated -ne $content) {
+            Set-Content -Path $csproj -Value $updated -NoNewline
+            Write-Host "$csproj zaktualizowany do $version"
+
+            Invoke-Git config user.name "github-actions"
+            Invoke-Git config user.email "github-actions@github.com"
+
+            Invoke-Git add $csproj
+
+            Invoke-Git commit -m "Podbicie wersji do $newTag"
+            Write-Host "Utworzono commit: Podbicie wersji do $newTag"
+
+            Invoke-Git push origin HEAD:main
+            Write-Host "Commit wypchnięty do main"
+          }
+          else {
+            Write-Host "Wersja w csproj już wynosi $version - commit pomijamy."
+          }
+
+          # ----------------------------------------------------
+          # Tag na NOWYM commicie (albo na bieżącym, gdy commita nie było)
+          # ----------------------------------------------------
+
+          Invoke-Git tag $newTag
+          Invoke-Git push origin $newTag
+          Write-Host "Tag $newTag wypchnięty do repozytorium"
