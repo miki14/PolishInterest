@@ -66,17 +66,14 @@ namespace PolishInterest
         }
 
         /// <summary>
-        /// Czy dzień przesuwa koniec terminu: święto ustawowo wolne od pracy, niedziela albo (od 1 stycznia 2017 r.) sobota.
+        /// Czy dzień przesuwa koniec terminu: święto ustawowo wolne od pracy, niedziela albo sobota (domyślnie dopiero od 1 stycznia 2017 r.).
         /// Godziny w dacie są ignorowane.
         /// </summary>
-        public static bool IsNonBusinessDay(DateTime date) => IsNonBusinessDay(date, saturdayAlwaysNonBusiness: false);
-
-        /// <summary>
-        /// Jak <see cref="IsNonBusinessDay(DateTime)"/>, ale z możliwością uznania każdej soboty za dzień wolny, także przed 2017 r.
-        /// Tak jest w prawie podatkowym (art. 12 § 5 Ordynacji podatkowej), gdzie sobota przesuwała termin również w 2016 r.
-        /// </summary>
-        /// <param name="saturdayAlwaysNonBusiness"><c>true</c>: sobota jest dniem wolnym w każdym roku; <c>false</c>: dopiero od 1 stycznia 2017 r.</param>
-        public static bool IsNonBusinessDay(DateTime date, bool saturdayAlwaysNonBusiness)
+        /// <param name="saturdayAlwaysNonBusiness">
+        /// <c>true</c>: sobota jest dniem wolnym w każdym roku, także przed 2017 r. (tak jest w prawie podatkowym, art. 12 § 5 Ordynacji podatkowej,
+        /// gdzie sobota przesuwała termin również w 2016 r.); <c>false</c> (domyślnie): dopiero od 1 stycznia 2017 r.
+        /// </param>
+        public static bool IsNonBusinessDay(DateTime date, bool saturdayAlwaysNonBusiness = false)
         {
             DateTime day = date.Date;
 
@@ -94,13 +91,11 @@ namespace PolishInterest
         /// wolnym (także gdy dni wolne następują po sobie, np. 24-28 grudnia 2025 r. daje poniedziałek 29 grudnia).
         /// Godziny w dacie są ignorowane (zwracana jest sama data).
         /// </summary>
-        public static DateTime ShiftToNextBusinessDay(DateTime date) => ShiftToNextBusinessDay(date, saturdayAlwaysNonBusiness: false);
-
-        /// <summary>
-        /// Jak <see cref="ShiftToNextBusinessDay(DateTime)"/>, ale z możliwością uznania każdej soboty za dzień wolny, także przed 2017 r.
+        /// <param name="saturdayAlwaysNonBusiness">
+        /// <c>true</c>: każda sobota jest dniem wolnym, także przed 2017 r.; <c>false</c> (domyślnie): dopiero od 1 stycznia 2017 r.
         /// (zobacz <see cref="IsNonBusinessDay(DateTime, bool)"/>).
-        /// </summary>
-        public static DateTime ShiftToNextBusinessDay(DateTime date, bool saturdayAlwaysNonBusiness)
+        /// </param>
+        public static DateTime ShiftToNextBusinessDay(DateTime date, bool saturdayAlwaysNonBusiness = false)
         {
             DateTime day = date.Date;
 
