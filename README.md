@@ -212,6 +212,10 @@ stopy z plików NBP na `static.nbp.pl` (archiwum i plik z bieżącymi stopami), 
 Jeśli NBP jest niedostępne albo poda błędne dane, liczenie kończy się wyjątkiem (biblioteka nie wraca po cichu do stóp zaszytych).
 Pobrane stopy są trzymane w pamięci przez `OnlineCacheDuration` (domyślnie godzinę; pamięć należy do instancji, więc kalkulator `LocalInterestCalculator` warto utworzyć raz i używać ponownie).
 
+### Automatyczna aktualizacja zaszytych stóp
+
+Zadanie w GitHub Actions codziennie porównuje archiwum NBP z zaszytym w bibliotece. Gdy NBP zmieni stopę, archiwum jest podmieniane, a nowa wersja poprawkowa paczki trafia na NuGet. Raz w miesiącu wychodzi też wersja z samym podbitym `EmbeddedRateProvider.VerifiedUpTo`, żeby ta data nie starzała się między zmianami stóp. Dzięki temu wystarczy aktualizować pakiet: można użyć wersji pływającej w `PackageReference` (np. `Version="1.0.*"`) albo włączyć Dependabota dla NuGet.
+
 ## Struktura biblioteki
 
 - `IInterestCalculator` / `LocalInterestCalculator` - punkt wejścia, liczenie odsetek dla jednej kwoty i okresu.

@@ -6,6 +6,8 @@ on:
       - main
     paths-ignore:
       - 'docs/**'
+  # Uruchamiany też ręcznie oraz przez update-rates.yml po zmianie zaszytych stóp (commit tokenem GITHUB_TOKEN sam go nie uruchamia).
+  workflow_dispatch:
 
 # Zapobiega równoczesnemu wykonywaniu kilku publikacji.
 # Kolejny workflow poczeka na zakończenie poprzedniego.

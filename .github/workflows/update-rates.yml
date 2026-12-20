@@ -1,0 +1,77 @@
+name: Update rates
+
+on:
+  schedule:
+    # Raz dziennie o 4:00 UTC (5:00 zimą albo 6:00 latem czasu polskiego). GitHub potrafi opóźnić uruchomienie o kilka-kilkanaście minut przy dużym obciążeniu.
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+# Zapobiega równoczesnym przebiegom; kolejny poczeka na zakończenie poprzedniego.
+concurrency:
+  group: update-rates
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+permissions:
+  contents: read
+
+jobs:
+
+  update:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write # push commita ze stopami do main
+      actions: write  # uruchomienie publish.yml przez workflow_dispatch
+
+    steps:
+
+      # Zawsze main, także przy ręcznym uruchomieniu z innej gałęzi.
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      # Pobiera stopy NBP i sprawdza je; przy zmianie podmienia zaszyte archiwum i/lub podbija VerifiedUpTo.
+      - name: Check NBP rates
+        id: update
+        shell: pwsh
+        run: ./.github/scripts/update-rates.ps1
+
+      - name: Setup .NET
+        if: steps.update.outputs.changed == 'true'
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      # Testy przed pushem: zmiana, która ich nie przejdzie, nie trafi do main.
+      - name: Build
+        if: steps.update.outputs.changed == 'true'
+        run: dotnet build PolishInterest.slnx --configuration Release
+
+      - name: Run tests
+        if: steps.update.outputs.changed == 'true'
+        run: dotnet test PolishInterest.slnx --configuration Release --no-build
+
+      - name: Commit and push
+        if: steps.update.outputs.changed == 'true'
+        env:
+          COMMIT_MESSAGE: ${{ steps.update.outputs.message }}
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+
+          git add PolishInterest/Data/stopy_procentowe_archiwum.xml PolishInterest/EmbeddedRateProvider.cs
+          git commit -m "$COMMIT_MESSAGE"
+          git push origin HEAD:main
+
+      # Commit wypchnięty tokenem GITHUB_TOKEN nie uruchamia innych workflow (poza workflow_dispatch),
+      # więc publikację uruchamiamy jawnie; idzie tym samym publish.yml, więc polityka Trusted Publishing się nie zmienia.
+      - name: Start publish workflow
+        if: steps.update.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run publish.yml --ref main
