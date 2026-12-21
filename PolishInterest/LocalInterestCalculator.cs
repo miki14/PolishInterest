@@ -32,11 +32,14 @@ namespace PolishInterest
         /// <summary>Stopy zaszyte w bibliotece albo pobierane z NBP, zależnie od <paramref name="options"/>.</summary>
         public LocalInterestCalculator(LocalInterestCalculatorOptions options) : this(CreateProvider(options)) { }
 
+        // Konstruktor główny przeniósłby dokumentację tego konstruktora do opisu klasy, a publiczne konstruktory mają mieć własne opisy.
+#pragma warning disable IDE0290
         /// <summary>Własny dostawca stóp (np. do testów albo innego źródła danych).</summary>
         public LocalInterestCalculator(IInterestRateProvider rateProvider)
         {
             _rates = rateProvider ?? throw new ArgumentNullException(nameof(rateProvider));
         }
+#pragma warning restore IDE0290
 
         private static IInterestRateProvider CreateProvider(LocalInterestCalculatorOptions options)
         {

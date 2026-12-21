@@ -40,7 +40,7 @@ namespace PolishInterest
                 entries.Add(new ReferenceRateEntry(validFrom, ParsePercent(RequiredAttribute(reference, "oprocentowanie")), lombardRate));
             }
 
-            return entries.OrderBy(x => x.ValidFrom).ToList();
+            return [.. entries.OrderBy(x => x.ValidFrom)];
         }
 
         /// <summary>

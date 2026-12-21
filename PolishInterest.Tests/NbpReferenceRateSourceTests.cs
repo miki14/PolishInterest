@@ -30,25 +30,21 @@ namespace PolishInterest.Tests
             </stopy_procentowe>
             """;
 
-        private sealed class FakeHandler : HttpMessageHandler
+        private sealed class FakeHandler(Func<Uri, HttpResponseMessage> respond) : HttpMessageHandler
         {
-            private readonly Func<Uri, HttpResponseMessage> _respond;
-
-            public List<string> RequestedUrls { get; } = new List<string>();
-
-            public FakeHandler(Func<Uri, HttpResponseMessage> respond) => _respond = respond;
+            public List<string> RequestedUrls { get; } = [];
 
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
                 Uri uri = request.RequestUri ?? throw new InvalidOperationException("Żądanie bez adresu.");
                 RequestedUrls.Add(uri.ToString());
-                return Task.FromResult(_respond(uri));
+                return Task.FromResult(respond(uri));
             }
         }
 
-        private static HttpResponseMessage Ok(string content) => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(content) };
+        private static HttpResponseMessage Ok(string content) => new(HttpStatusCode.OK) { Content = new StringContent(content) };
 
-        private static NbpReferenceRateSource CreateSource(FakeHandler handler) => new NbpReferenceRateSource(new HttpClient(handler));
+        private static NbpReferenceRateSource CreateSource(FakeHandler handler) => new(new HttpClient(handler));
 
         [Fact]
         public void Name_IsNbp()
@@ -68,7 +64,9 @@ namespace PolishInterest.Tests
             Assert.Equal(2, handler.RequestedUrls.Count);
             Assert.Contains(NbpReferenceRateSource.ArchiveUrl, handler.RequestedUrls);
             Assert.Contains(NbpReferenceRateSource.CurrentUrl, handler.RequestedUrls);
-            Assert.Equal(new[] { 1.50m, 4.00m, 3.75m }, result.Select(x => x.ReferenceRatePercent).ToArray());
+            decimal[] expected = [1.50m, 4.00m, 3.75m];
+
+            Assert.Equal(expected, result.Select(x => x.ReferenceRatePercent));
         }
 
         [Fact]
@@ -149,7 +147,9 @@ namespace PolishInterest.Tests
 
             var result = await CreateSource(handler).GetRatesAsync(TestContext.Current.CancellationToken);
 
-            Assert.Equal(new decimal?[] { 4.50m, 4.25m }, result.Select(x => x.LombardRatePercent).ToArray());
+            decimal?[] expected = [4.50m, 4.25m];
+
+            Assert.Equal(expected, result.Select(x => x.LombardRatePercent));
         }
 
         [Fact]
@@ -199,7 +199,7 @@ namespace PolishInterest.Tests
         {
             var current = new ReferenceRateEntry(new DateTime(2026, 3, 5), 3.75m);
 
-            var result = NbpReferenceRateSource.Merge(new ReferenceRateEntry[0], current);
+            var result = NbpReferenceRateSource.Merge([], current);
 
             Assert.Equal(new[] { current }, result.ToArray());
         }

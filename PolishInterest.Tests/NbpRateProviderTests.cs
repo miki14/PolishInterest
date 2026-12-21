@@ -9,12 +9,8 @@ namespace PolishInterest.Tests
 {
     public class NbpRateProviderTests
     {
-        private sealed class FakeSource : IReferenceRateSource
+        private sealed class FakeSource(Func<IReadOnlyList<ReferenceRateEntry>> get) : IReferenceRateSource
         {
-            private readonly Func<IReadOnlyList<ReferenceRateEntry>> _get;
-
-            public FakeSource(Func<IReadOnlyList<ReferenceRateEntry>> get) => _get = get;
-
             public FakeSource(params ReferenceRateEntry[] entries) : this(() => entries) { }
 
             public int CallCount { get; private set; }
@@ -27,7 +23,7 @@ namespace PolishInterest.Tests
 
                 try
                 {
-                    return Task.FromResult(_get());
+                    return Task.FromResult(get());
                 }
                 catch (Exception exception)
                 {
@@ -37,9 +33,9 @@ namespace PolishInterest.Tests
         }
 
         private static ReferenceRateEntry Entry(int year, int month, int day, decimal percent)
-            => new ReferenceRateEntry(new DateTime(year, month, day), percent);
+            => new(new DateTime(year, month, day), percent);
 
-        private static FakeSource ValidSource() => new FakeSource(Entry(2015, 3, 5, 1.5m), Entry(2025, 12, 4, 4.0m));
+        private static FakeSource ValidSource() => new(Entry(2015, 3, 5, 1.5m), Entry(2025, 12, 4, 4.0m));
 
         [Fact]
         public async Task GetRatesAsync_ReturnsRatesFromSource()
@@ -60,7 +56,9 @@ namespace PolishInterest.Tests
 
             var result = await provider.GetRatesAsync();
 
-            Assert.Equal(new[] { 1.5m, 4.0m }, result.Select(x => x.ReferenceRatePercent).ToArray());
+            decimal[] expected = [1.5m, 4.0m];
+
+            Assert.Equal(expected, result.Select(x => x.ReferenceRatePercent));
         }
 
         [Fact]
@@ -80,7 +78,7 @@ namespace PolishInterest.Tests
         public async Task GetRatesAsync_AfterCacheExpires_AsksSourceAgain()
         {
             var source = ValidSource();
-            DateTime now = new DateTime(2026, 12, 15, 10, 0, 0, DateTimeKind.Utc);
+            DateTime now = new(2026, 12, 15, 10, 0, 0, DateTimeKind.Utc);
             var provider = new NbpRateProvider(source, TimeSpan.FromHours(1), () => now);
 
             await provider.GetRatesAsync();
@@ -282,7 +280,7 @@ namespace PolishInterest.Tests
 
             var first = provider.GetRatesAsync();
             var second = provider.GetRatesAsync();
-            source.Result.SetResult(new[] { Entry(2025, 12, 4, 4.0m) });
+            source.Result.SetResult([Entry(2025, 12, 4, 4.0m)]);
 
             Assert.Same(await first, await second);
             Assert.Equal(1, source.CallCount);
@@ -316,7 +314,7 @@ namespace PolishInterest.Tests
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => canceled);
 
-            source.Result.SetResult(new[] { Entry(2025, 12, 4, 4.0m) });
+            source.Result.SetResult([Entry(2025, 12, 4, 4.0m)]);
 
             Assert.Single(await other);
             Assert.Equal(1, source.CallCount);
@@ -357,7 +355,7 @@ namespace PolishInterest.Tests
             using var cancellation = new CancellationTokenSource();
 
             var pending = provider.GetRatesAsync(cancellation.Token);
-            source.Result.SetResult(new[] { Entry(2025, 12, 4, 4.0m) });
+            source.Result.SetResult([Entry(2025, 12, 4, 4.0m)]);
 
             Assert.Single(await pending);
             Assert.Equal(1, source.CallCount);

@@ -23,10 +23,10 @@ namespace PolishInterest.Tests
             public CancellationToken LastToken { get; private set; }
 
             public static FakeRateProvider With(params InterestRatePeriod[] rates)
-                => new FakeRateProvider(() => Task.FromResult<IReadOnlyList<InterestRatePeriod>>(rates));
+                => new(() => Task.FromResult<IReadOnlyList<InterestRatePeriod>>(rates));
 
             public static FakeRateProvider Failing(Exception exception)
-                => new FakeRateProvider(() => Task.FromException<IReadOnlyList<InterestRatePeriod>>(exception));
+                => new(() => Task.FromException<IReadOnlyList<InterestRatePeriod>>(exception));
 
             public Task<IReadOnlyList<InterestRatePeriod>> GetRatesAsync(CancellationToken cancellationToken = default)
             {
@@ -471,7 +471,7 @@ namespace PolishInterest.Tests
         // Odsetki podatkowe: liczone ze stopy lombardowej, w pełnych złotych, zawsze przy 365 dniach w roku.
         // Termin 6.02.2016 to sobota: w prawie podatkowym przesuwa się na poniedziałek 8.02 także w 2016 r.
 
-        private static InterestCalculationInput TaxInput(InterestType type, bool shift) => new InterestCalculationInput
+        private static InterestCalculationInput TaxInput(InterestType type, bool shift) => new()
         {
             Amount = 100000m,
             DateStart = new DateTime(2016, 2, 6),

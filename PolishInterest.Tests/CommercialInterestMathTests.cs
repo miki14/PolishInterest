@@ -7,7 +7,7 @@ namespace PolishInterest.Tests
     {
         // Kwoty w komentarzach liczone ręcznie: kwota × (stopa referencyjna z pierwszego dnia półrocza + dodatek) / 100 × dni / dni_w_roku.
         private static InterestRatePeriod Rate(int year, int month, int day, decimal referencePercent)
-            => new InterestRatePeriod(new DateTime(year, month, day), referencePercent);
+            => new(new DateTime(year, month, day), referencePercent);
 
         private static InterestRatePeriod[] Rates(params InterestRatePeriod[] rates) => rates;
 

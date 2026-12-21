@@ -22,10 +22,10 @@ namespace PolishInterest
         private const int ChristmasEveFirstYear = 2025;
 
         // Jednorazowy dzień wolny od pracy w setną rocznicę odzyskania niepodległości (ustawa z 7 listopada 2018 r.).
-        private static readonly DateTime IndependenceCentenaryHoliday = new DateTime(2018, 11, 12);
+        private static readonly DateTime IndependenceCentenaryHoliday = new(2018, 11, 12);
 
         // Od tego dnia sobota też przesuwa termin płatności.
-        private static readonly DateTime SaturdayRuleStartDate = new DateTime(2017, 1, 1);
+        private static readonly DateTime SaturdayRuleStartDate = new(2017, 1, 1);
 
         /// <summary>Niedziela Wielkanocna w danym roku (kalendarz gregoriański, algorytm Meeusa/Jonesa/Butchera).</summary>
         public static DateTime GetEasterSunday(int year)
@@ -72,6 +72,7 @@ namespace PolishInterest
         /// Czy dzień przesuwa koniec terminu: święto ustawowo wolne od pracy, niedziela albo sobota (domyślnie dopiero od 1 stycznia 2017 r.).
         /// Godziny w dacie są ignorowane.
         /// </summary>
+        /// <param name="date">Sprawdzany dzień; godziny są ignorowane.</param>
         /// <param name="saturdayAlwaysNonBusiness">
         /// <c>true</c>: sobota jest dniem wolnym w każdym roku, także przed 2017 r. (tak jest w prawie podatkowym, art. 12 § 5 Ordynacji podatkowej,
         /// gdzie sobota przesuwała termin również w 2016 r.); <c>false</c> (domyślnie): dopiero od 1 stycznia 2017 r.
@@ -94,6 +95,7 @@ namespace PolishInterest
         /// wolnym (także gdy dni wolne następują po sobie, np. 24-28 grudnia 2025 r. daje poniedziałek 29 grudnia).
         /// Godziny w dacie są ignorowane (zwracana jest sama data).
         /// </summary>
+        /// <param name="date">Dzień, od którego szukamy dnia roboczego; godziny są ignorowane.</param>
         /// <param name="saturdayAlwaysNonBusiness">
         /// <c>true</c>: każda sobota jest dniem wolnym, także przed 2017 r.; <c>false</c> (domyślnie): dopiero od 1 stycznia 2017 r.
         /// (zobacz <see cref="IsNonBusinessDay(DateTime, bool)"/>).
@@ -110,21 +112,15 @@ namespace PolishInterest
 
         private static bool IsFixedHoliday(DateTime day)
         {
-            switch (day.Month)
+            return day.Month switch
             {
-                case 1:
-                    return day.Day == 1 || (day.Day == 6 && day.Year >= EpiphanyFirstYear);
-                case 5:
-                    return day.Day == 1 || day.Day == 3;
-                case 8:
-                    return day.Day == 15;
-                case 11:
-                    return day.Day == 1 || day.Day == 11;
-                case 12:
-                    return day.Day == 25 || day.Day == 26 || (day.Day == 24 && day.Year >= ChristmasEveFirstYear);
-                default:
-                    return false;
-            }
+                1 => day.Day == 1 || (day.Day == 6 && day.Year >= EpiphanyFirstYear),
+                5 => day.Day == 1 || day.Day == 3,
+                8 => day.Day == 15,
+                11 => day.Day == 1 || day.Day == 11,
+                12 => day.Day == 25 || day.Day == 26 || (day.Day == 24 && day.Year >= ChristmasEveFirstYear),
+                _ => false,
+            };
         }
     }
 }

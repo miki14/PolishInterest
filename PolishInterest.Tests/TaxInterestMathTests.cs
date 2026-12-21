@@ -8,7 +8,7 @@ namespace PolishInterest.Tests
         // Kwoty w komentarzach liczone ręcznie: kwota × stawka / 100 × dni / 365 (zawsze 365), suma za wszystkie okresy zaokrąglona do pełnych złotych.
         // Stawka podstawowa = max(2 × stopa lombardowa + 2, 8); obniżona = 50%, podwyższona = 150% stawki podstawowej.
         private static InterestRatePeriod Rate(int year, int month, int day, decimal lombardPercent)
-            => new InterestRatePeriod(new DateTime(year, month, day), 1.5m, lombardPercent);
+            => new(new DateTime(year, month, day), 1.5m, lombardPercent);
 
         private static InterestRatePeriod[] Rates(params InterestRatePeriod[] rates) => rates;
 

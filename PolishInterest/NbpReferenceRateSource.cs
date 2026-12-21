@@ -12,21 +12,16 @@ namespace PolishInterest
     /// z bieżącymi stopami - dzięki temu nowa stopa jest widoczna, nawet jeśli archiwum NBP zostanie uzupełnione z opóźnieniem,
     /// a rozbieżność między plikami jest zgłaszana jako błąd.
     /// </summary>
-    internal sealed class NbpReferenceRateSource : IReferenceRateSource
+    internal sealed class NbpReferenceRateSource(HttpClient httpClient) : IReferenceRateSource
     {
         public const string ArchiveUrl = "https://static.nbp.pl/dane/stopy/stopy_procentowe_archiwum.xml";
         public const string CurrentUrl = "https://static.nbp.pl/dane/stopy/stopy_procentowe.xml";
 
         private static readonly HttpClient DefaultClient = CreateDefaultClient();
 
-        private readonly HttpClient _httpClient;
+        private readonly HttpClient _httpClient = httpClient;
 
         public NbpReferenceRateSource() : this(DefaultClient) { }
-
-        public NbpReferenceRateSource(HttpClient httpClient)
-        {
-            _httpClient = httpClient;
-        }
 
         public string Name => "NBP";
 
@@ -84,7 +79,7 @@ namespace PolishInterest
             if (merged.Count == 0 || current.ValidFrom > merged.Max(x => x.ValidFrom))
                 merged.Add(current);
 
-            return merged.OrderBy(x => x.ValidFrom).ToList();
+            return [.. merged.OrderBy(x => x.ValidFrom)];
         }
 
         private async Task<string> DownloadAsync(string url, CancellationToken cancellationToken)

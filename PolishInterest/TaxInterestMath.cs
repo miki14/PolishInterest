@@ -62,6 +62,9 @@ namespace PolishInterest
         /// Wynik jest zaokrąglony do pełnych złotych. Zwraca 0, gdy <paramref name="dateStart"/> nie jest wcześniejsza niż
         /// <paramref name="dateEnd"/> albo kwota nie jest dodatnia.
         /// </summary>
+        /// <param name="amount">Kwota zaległości, od której liczymy odsetki; gdy nie jest dodatnia, wynik to 0.</param>
+        /// <param name="dateStart">Termin płatności; odsetki liczymy od następnego dnia. Godziny są ignorowane.</param>
+        /// <param name="dateEnd">Dzień zapłaty, liczony włącznie. Godziny są ignorowane.</param>
         /// <param name="rates">Stopy posortowane rosnąco po <see cref="InterestRatePeriod.ValidFrom"/>, bez powtórzeń dat; muszą zawierać stopę lombardową.</param>
         /// <param name="interestType">Jeden z rodzajów podatkowych: <see cref="InterestType.TaxBasic"/>, <see cref="InterestType.TaxReduced"/> albo <see cref="InterestType.TaxIncreased"/>.</param>
         /// <exception cref="BusinessException">
@@ -136,18 +139,14 @@ namespace PolishInterest
 
         private static decimal GetFactor(InterestType interestType)
         {
-            switch (interestType)
+            return interestType switch
             {
-                case InterestType.TaxBasic:
-                    return 1m;
-                case InterestType.TaxReduced:
-                    return ReducedFactor;
-                case InterestType.TaxIncreased:
-                    return IncreasedFactor;
-                default:
-                    throw new ArgumentOutOfRangeException(
-                        nameof(interestType), interestType, "Odsetki podatkowe obsługują tylko rodzaje TaxBasic, TaxReduced i TaxIncreased.");
-            }
+                InterestType.TaxBasic => 1m,
+                InterestType.TaxReduced => ReducedFactor,
+                InterestType.TaxIncreased => IncreasedFactor,
+                _ => throw new ArgumentOutOfRangeException(
+                    nameof(interestType), interestType, "Odsetki podatkowe obsługują tylko rodzaje TaxBasic, TaxReduced i TaxIncreased."),
+            };
         }
     }
 }

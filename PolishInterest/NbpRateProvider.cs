@@ -22,23 +22,17 @@ namespace PolishInterest
         /// <summary>Domyślny czas, przez który pobrane stopy są trzymane w pamięci.</summary>
         public static readonly TimeSpan DefaultCacheDuration = TimeSpan.FromHours(1);
 
-        private sealed class CacheEntry
+        private sealed class CacheEntry(IReadOnlyList<InterestRatePeriod> rates, DateTime fetchedAtUtc)
         {
-            public CacheEntry(IReadOnlyList<InterestRatePeriod> rates, DateTime fetchedAtUtc)
-            {
-                Rates = rates;
-                FetchedAtUtc = fetchedAtUtc;
-            }
+            public IReadOnlyList<InterestRatePeriod> Rates { get; } = rates;
 
-            public IReadOnlyList<InterestRatePeriod> Rates { get; }
-
-            public DateTime FetchedAtUtc { get; }
+            public DateTime FetchedAtUtc { get; } = fetchedAtUtc;
         }
 
         private readonly IReferenceRateSource _source;
         private readonly TimeSpan _cacheDuration;
         private readonly Func<DateTime> _utcNow;
-        private readonly object _sync = new object();
+        private readonly object _sync = new();
         private Task<IReadOnlyList<InterestRatePeriod>>? _pendingFetch;
         private volatile CacheEntry? _cache;
 
@@ -58,13 +52,11 @@ namespace PolishInterest
 
         internal NbpRateProvider(IReferenceRateSource source, TimeSpan cacheDuration, Func<DateTime> utcNow)
         {
-            if (source == null)
-                throw new ArgumentNullException(nameof(source));
+            _source = source ?? throw new ArgumentNullException(nameof(source));
 
             if (cacheDuration < TimeSpan.Zero)
                 throw new ArgumentOutOfRangeException(nameof(cacheDuration), "Czas pamięci podręcznej nie może być ujemny.");
 
-            _source = source;
             _cacheDuration = cacheDuration;
             _utcNow = utcNow;
         }

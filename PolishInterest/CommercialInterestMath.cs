@@ -21,7 +21,7 @@ namespace PolishInterest
         public const decimal ReducedSurchargePercent = 8m;
 
         /// <summary>Pierwszy dzień, od którego obowiązuje dodatek <see cref="SurchargePercent"/> (wcześniej dla wszystkich dłużników obowiązywał <see cref="ReducedSurchargePercent"/>).</summary>
-        public static readonly DateTime IncreasedSurchargeFrom = new DateTime(2020, 1, 1);
+        public static readonly DateTime IncreasedSurchargeFrom = new(2020, 1, 1);
 
         /// <summary>
         /// Liczy odsetki od <paramref name="amount"/> za okres od dnia następującego po <paramref name="dateStart"/>
@@ -49,7 +49,11 @@ namespace PolishInterest
         /// więc stosujemy te same co dla odsetek z Kodeksu cywilnego (osobno dla każdego okresu o stałej stopie).
         /// Zwraca 0, gdy <paramref name="dateStart"/> nie jest wcześniejsza niż <paramref name="dateEnd"/> albo kwota nie jest dodatnia.
         /// </remarks>
+        /// <param name="amount">Kwota, od której liczymy odsetki; gdy nie jest dodatnia, wynik to 0.</param>
+        /// <param name="dateStart">Termin płatności; odsetki liczymy od następnego dnia. Godziny są ignorowane.</param>
+        /// <param name="dateEnd">Dzień wpłaty, liczony włącznie. Godziny są ignorowane.</param>
         /// <param name="rates">Stopy posortowane rosnąco po <see cref="InterestRatePeriod.ValidFrom"/>, bez powtórzeń dat.</param>
+        /// <param name="interestType">Rodzaj odsetek: <see cref="InterestType.CommercialTransaction"/> albo <see cref="InterestType.CommercialTransactionPublicHealthcare"/>.</param>
         /// <exception cref="BusinessException">
         /// Okres zaczyna się przed <see cref="StatutoryInterestMath.FirstSupportedDate"/> albo brakuje stopy obowiązującej w pierwszym dniu
         /// któregoś z półroczy okresu.
@@ -88,7 +92,7 @@ namespace PolishInterest
             while (day <= end)
             {
                 bool firstHalf = day.Month <= 6;
-                DateTime halfYearStart = new DateTime(day.Year, firstHalf ? 1 : 7, 1);
+                DateTime halfYearStart = new(day.Year, firstHalf ? 1 : 7, 1);
                 DateTime halfYearEnd = firstHalf ? new DateTime(day.Year, 6, 30) : new DateTime(day.Year, 12, 31);
                 DateTime segmentEnd = halfYearEnd < end ? halfYearEnd : end;
 

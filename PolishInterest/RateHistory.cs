@@ -34,7 +34,7 @@ namespace PolishInterest
             if (entries.Count == 0)
                 throw new InvalidOperationException($"Źródło {sourceName} nie podało żadnej stopy referencyjnej.");
 
-            List<ReferenceRateEntry> sorted = entries.OrderBy(x => x.ValidFrom).ToList();
+            List<ReferenceRateEntry> sorted = [.. entries.OrderBy(x => x.ValidFrom)];
             var periods = new List<InterestRatePeriod>(sorted.Count);
             ReferenceRateEntry? previous = null;
 

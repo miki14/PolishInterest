@@ -24,7 +24,7 @@ namespace PolishInterest
         /// Pierwszy dzień, od którego liczymy odsetki. Dla wcześniejszych okresów obowiązywała inna reguła ustalania stopy,
         /// więc zamiast liczyć błędnie, odmawiamy.
         /// </summary>
-        public static readonly DateTime FirstSupportedDate = new DateTime(2016, 1, 1);
+        public static readonly DateTime FirstSupportedDate = new(2016, 1, 1);
 
         /// <summary>
         /// Liczy odsetki od <paramref name="amount"/> za okres od dnia następującego po <paramref name="dateStart"/>
@@ -39,6 +39,9 @@ namespace PolishInterest
         /// a nie osobno każdy odcinek (np. po obu stronach 1 stycznia).
         /// Zwraca 0, gdy <paramref name="dateStart"/> nie jest wcześniejsza niż <paramref name="dateEnd"/> albo kwota nie jest dodatnia.
         /// </remarks>
+        /// <param name="amount">Kwota, od której liczymy odsetki; gdy nie jest dodatnia, wynik to 0.</param>
+        /// <param name="dateStart">Termin płatności; odsetki liczymy od następnego dnia. Godziny są ignorowane.</param>
+        /// <param name="dateEnd">Dzień wpłaty, liczony włącznie. Godziny są ignorowane.</param>
         /// <param name="rates">Stopy posortowane rosnąco po <see cref="InterestRatePeriod.ValidFrom"/>, bez powtórzeń dat.</param>
         /// <exception cref="BusinessException">
         /// Okres zaczyna się przed <see cref="FirstSupportedDate"/> albo brakuje stopy dla któregoś dnia okresu.
@@ -50,6 +53,10 @@ namespace PolishInterest
         /// <summary>
         /// Liczy odsetki wskazanego rodzaju; reguły takie same jak w przeciążeniu bez rodzaju, które liczy odsetki ustawowe za opóźnienie.
         /// </summary>
+        /// <param name="amount">Kwota, od której liczymy odsetki; gdy nie jest dodatnia, wynik to 0.</param>
+        /// <param name="dateStart">Termin płatności; odsetki liczymy od następnego dnia. Godziny są ignorowane.</param>
+        /// <param name="dateEnd">Dzień wpłaty, liczony włącznie. Godziny są ignorowane.</param>
+        /// <param name="rates">Stopy posortowane rosnąco po <see cref="InterestRatePeriod.ValidFrom"/>, bez powtórzeń dat.</param>
         /// <param name="interestType">Rodzaj odsetek: decyduje o dodatku do stopy referencyjnej i o mnożniku.</param>
         /// <exception cref="ArgumentOutOfRangeException">Nieznany rodzaj odsetek albo rodzaj podatkowy lub handlowy (te liczą <see cref="TaxInterestMath"/> i <see cref="CommercialInterestMath"/>).</exception>
         /// <inheritdoc cref="Calculate(decimal, DateTime, DateTime, IReadOnlyList{InterestRatePeriod})"/>
@@ -112,7 +119,7 @@ namespace PolishInterest
                         segmentEnd = lastDayOfRate;
                 }
 
-                DateTime lastDayOfYear = new DateTime(day.Year, 12, 31);
+                DateTime lastDayOfYear = new(day.Year, 12, 31);
                 if (lastDayOfYear < segmentEnd)
                     segmentEnd = lastDayOfYear;
 

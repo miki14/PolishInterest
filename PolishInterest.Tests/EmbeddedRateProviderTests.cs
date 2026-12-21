@@ -25,7 +25,7 @@ namespace PolishInterest.Tests
         {
             var rates = await new EmbeddedRateProvider().GetRatesAsync();
 
-            var last = rates.Last();
+            var last = rates[^1];
 
             Assert.True(last.ValidFrom >= new DateTime(2026, 3, 5), $"Ostatnia zaszyta stopa jest z {last.ValidFrom:yyyy-MM-dd}.");
         }
@@ -97,7 +97,7 @@ namespace PolishInterest.Tests
         {
             var rates = await new EmbeddedRateProvider().GetRatesAsync();
 
-            var list = Assert.IsAssignableFrom<IList<InterestRatePeriod>>(rates);
+            var list = Assert.IsType<IList<InterestRatePeriod>>(rates, exactMatch: false);
 
             Assert.Throws<NotSupportedException>(() => list[0] = new InterestRatePeriod(new DateTime(1998, 2, 26), 0m));
         }
@@ -109,7 +109,7 @@ namespace PolishInterest.Tests
             // data niż ten dzień oznacza jednak, że archiwum podmieniono bez aktualizacji VerifiedUpTo.
             var rates = await new EmbeddedRateProvider().GetRatesAsync();
 
-            Assert.True(rates.Last().ValidFrom <= EmbeddedRateProvider.VerifiedUpTo.AddDays(31));
+            Assert.True(rates[^1].ValidFrom <= EmbeddedRateProvider.VerifiedUpTo.AddDays(31));
         }
 
         [Fact]
