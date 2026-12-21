@@ -115,7 +115,12 @@ var calculator = new LocalInterestCalculator(new LocalInterestCalculatorOptions
 - `BusinessException` - okres zaczyna się przed 1 stycznia 2016 r. albo w dostarczonych danych brakuje stopy na któryś dzień okresu.
 - `InvalidOperationException` - dane o stopach są niewiarygodne (stopa poza zakresem 0-25%, zmiana o więcej niż 3 p.p. między kolejnymi wpisami, powtórzona data, pusta historia; stopa lombardowa poza zakresem 0-30% albo zmiana o więcej niż 4 p.p.).
 - `BusinessException` dla odsetek podatkowych także wtedy, gdy w stopach brakuje stopy lombardowej na któryś dzień okresu.
-- Przy `UseOnlineRates = true` awaria NBP kończy się wyjątkiem; biblioteka nie wraca po cichu do stóp zaszytych, a następne liczenie próbuje pobrać stopy ponownie.
+- Przy `UseOnlineRates = true` awaria NBP kończy się wyjątkiem; biblioteka nie wraca po cichu do stóp zaszytych, a następne liczenie próbuje pobrać stopy ponownie. Możliwe wyjątki:
+  - `HttpRequestException` - błąd połączenia albo odpowiedź HTTP z kodem błędu,
+  - `TaskCanceledException` - przekroczony limit czasu pobierania (30 s na plik); to także `OperationCanceledException`, więc od anulowania przez wywołującego odróżnia je to, że przekazany token nie jest anulowany,
+  - `XmlException` - pobrana treść nie jest poprawnym XML-em,
+  - `FormatException` - XML ma nieoczekiwaną strukturę, brakuje w nim stopy referencyjnej albo ma złą datę lub liczbę,
+  - `InvalidOperationException` - dane są niewiarygodne (zobacz wyżej) albo pliki NBP podają różne stopy dla tej samej daty.
 - `ArgumentException` przy liczeniu - nie podano `DateEnd`; `ArgumentOutOfRangeException` - nieznany `InterestType` (także gdy wpłata jest w terminie).
 - `ArgumentNullException` / `ArgumentOutOfRangeException` przy tworzeniu kalkulatora - brak opcji albo ujemny `OnlineCacheDuration`.
 

@@ -102,11 +102,13 @@ namespace PolishInterest.Tests
         }
 
         [Fact]
-        public async Task VerifiedUpTo_IsNotBeforeLastRate()
+        public async Task VerifiedUpTo_IsNotLongBeforeLastRate()
         {
+            // Archiwum NBP może zawierać stopę ogłoszoną, która zacznie obowiązywać dopiero po dniu sprawdzenia. Dużo późniejsza
+            // data niż ten dzień oznacza jednak, że archiwum podmieniono bez aktualizacji VerifiedUpTo.
             var rates = await new EmbeddedRateProvider().GetRatesAsync();
 
-            Assert.True(EmbeddedRateProvider.VerifiedUpTo >= rates.Last().ValidFrom);
+            Assert.True(rates.Last().ValidFrom <= EmbeddedRateProvider.VerifiedUpTo.AddDays(31));
         }
 
         [Fact]
