@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
@@ -88,6 +89,16 @@ namespace PolishInterest.Tests
             var second = await new EmbeddedRateProvider().GetRatesAsync();
 
             Assert.Same(first, second);
+        }
+
+        [Fact]
+        public async Task GetRatesAsync_ReturnedListCannotBeModified()
+        {
+            var rates = await new EmbeddedRateProvider().GetRatesAsync();
+
+            var list = Assert.IsAssignableFrom<IList<InterestRatePeriod>>(rates);
+
+            Assert.Throws<NotSupportedException>(() => list[0] = new InterestRatePeriod(new DateTime(1998, 2, 26), 0m));
         }
 
         [Fact]

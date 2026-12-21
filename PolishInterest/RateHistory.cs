@@ -88,7 +88,8 @@ namespace PolishInterest
                 previous = entry;
             }
 
-            return periods;
+            // Lista bywa współdzielona (zaszyte stopy, pamięć podręczna), więc oddajemy ją tylko do odczytu.
+            return periods.AsReadOnly();
         }
     }
 }

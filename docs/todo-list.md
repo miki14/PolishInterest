@@ -13,15 +13,12 @@ Uwaga: Nie umieszczać w kodzie odwołań do punktów z tego pliku, ponieważ za
 - [ ] **1. Automat aktualizacji zaszytych stóp** (zadanie w GitHub Actions uruchamiane codziennie: pobiera pliki NBP, porównuje z zaszytym archiwum, a przy różnicy podmienia plik (kopia bez zmian), ustawia `EmbeddedRateProvider.VerifiedUpTo` na dzień sprawdzenia, uruchamia testy i publikuje nową wersję poprawkową na NuGet; do rozważenia: daty wejścia w życie w pliku to czwartki, więc być może NBP ogłasza stopę dzień wcześniej i da się wydać paczkę przed jej wejściem w życie; opisać w README, że użytkownicy mogą używać wersji pływającej w `PackageReference` albo Dependabota) Zrobione, przetestować (plan w sekcji Plany)
 - [ ] **3. Automatyczny publish na NuGet po pushu do main** Zrobione, przetestować
 - [ ] **4. Poprawić pokrycie testami, bo jest kilka luk**
-- [x] **5. W kalendarzu świąt brakuje 12.11.2018** (jednorazowy dzień ustawowo wolny od pracy, ustawa z 7.11.2018, Dz.U. 2018 poz. 2117). `PolishHolidays` go nie zna, więc np. termin 11.11.2018 (niedziela) przesuwa się na 12.11 zamiast na 13.11 i naliczamy o jeden dzień odsetek za dużo. Dodać dzień i test.
 - [ ] **6. Stopa z przyszłą datą w archiwum NBP wywala automat aktualizacji stóp**: skrypt ustawia `VerifiedUpTo` na dziś, a test `VerifiedUpTo_IsNotBeforeLastRate` wymaga, żeby ta data nie była wcześniejsza niż ostatnia zaszyta stopa, więc testy nie przejdą i nic się nie opublikuje. Poprawić test (stopa ogłoszona z datą w przyszłości nie powinna przeszkadzać).
 - [ ] **7. Zły wynik w przykładzie w README**: dla 1000 zł, termin 10.01.2024, wpłata 9.02.2024 jest „np. 4,60”, a powinno być 9,22 (11,25%, 30 dni z 366).
-- [x] **8. Awaria NBP przy wielu równoległych liczeniach** (`NbpRateProvider`): błąd pobrania nie jest współdzielony, więc każde czekające wywołanie po kolei pobiera od nowa (timeout 30 s na plik). Czekający powinni dostać wynik albo błąd jednego, wspólnego pobrania; następne liczenie po błędzie nadal próbuje ponownie.
-- [ ] **9. Zaszyte stopy da się zmodyfikować z zewnątrz**: `EmbeddedRateProvider` zwraca współdzieloną `List<>`, którą można zrzutować i zmienić dane dla całego procesu. Zwracać listę tylko do odczytu (`AsReadOnly()` w `RateHistory`).
+- [x] **9. Zaszyte stopy da się zmodyfikować z zewnątrz**: `EmbeddedRateProvider` zwraca współdzieloną `List<>`, którą można zrzutować i zmienić dane dla całego procesu. Zwracać listę tylko do odczytu (`AsReadOnly()` w `RateHistory`).
 - [ ] **10. README nie opisuje wszystkich wyjątków przy stopach z sieci**: brakuje `HttpRequestException`, `TaskCanceledException` (timeout), `FormatException` i `XmlException`.
 - [ ] **11. Niewypełnione `DateEnd` daje po cichu `0`** zamiast błędu.
 - [ ] **12. Nieznany `InterestType` przy wpłacie w terminie daje `0`** zamiast błędu.
-- [x] **13. `CalculateInterestAsync` nie przyjmuje `CancellationToken`** (dodanie go później zmieni publiczny interfejs).
 
 ## Plany (do akceptacji przed wdrożeniem)
 
