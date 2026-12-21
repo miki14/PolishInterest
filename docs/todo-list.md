@@ -12,7 +12,6 @@ Uwaga: Nie umieszczać w kodzie odwołań do punktów z tego pliku, ponieważ za
 
 - [ ] **1. Automat aktualizacji zaszytych stóp** (zadanie w GitHub Actions uruchamiane codziennie: pobiera pliki NBP, porównuje z zaszytym archiwum, a przy różnicy podmienia plik (kopia bez zmian), ustawia `EmbeddedRateProvider.VerifiedUpTo` na dzień sprawdzenia, uruchamia testy i publikuje nową wersję poprawkową na NuGet; do rozważenia: daty wejścia w życie w pliku to czwartki, więc być może NBP ogłasza stopę dzień wcześniej i da się wydać paczkę przed jej wejściem w życie; opisać w README, że użytkownicy mogą używać wersji pływającej w `PackageReference` albo Dependabota) Zrobione, przetestować (plan w sekcji Plany)
 - [ ] **3. Automatyczny publish na NuGet po pushu do main** Zrobione, przetestować
-- [x] **4. Poprawić pokrycie testami, bo jest kilka luk**
 - [ ] **13. Rozwiązać wszsytkie warningi i messages**
 
 ## Plany (do akceptacji przed wdrożeniem)

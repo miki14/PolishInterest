@@ -2,8 +2,9 @@ name: Update rates
 
 on:
   schedule:
-    # Raz dziennie o 4:00 UTC (5:00 zimą albo 6:00 latem czasu polskiego). GitHub potrafi opóźnić uruchomienie o kilka-kilkanaście minut przy dużym obciążeniu.
-    - cron: '0 4 * * *'
+    # Raz dziennie o 4:17 UTC (5:17 zimą albo 6:17 latem czasu polskiego). Minuta spoza pełnej godziny, bo na starcie godziny GitHub bywa przeciążony
+    # i potrafi opóźnić albo pominąć zaplanowany przebieg.
+    - cron: '17 4 * * *'
   workflow_dispatch:
 
 # Zapobiega równoczesnym przebiegom; kolejny poczeka na zakończenie poprzedniego.
