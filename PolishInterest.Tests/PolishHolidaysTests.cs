@@ -82,6 +82,20 @@ namespace PolishInterest.Tests
         }
 
         [Fact]
+        public void IsPublicHoliday_IndependenceCentenary_OnlyIn2018()
+        {
+            Assert.True(PolishHolidays.IsPublicHoliday(new DateTime(2018, 11, 12)));
+            Assert.False(PolishHolidays.IsPublicHoliday(new DateTime(2019, 11, 12)));
+        }
+
+        [Fact]
+        public void ShiftToNextBusinessDay_November11In2018_MovesToTuesday13()
+        {
+            // 11.11.2018 to niedziela, a 12.11.2018 był jednorazowo dniem wolnym od pracy.
+            Assert.Equal(new DateTime(2018, 11, 13), PolishHolidays.ShiftToNextBusinessDay(new DateTime(2018, 11, 11)));
+        }
+
+        [Fact]
         public void IsPublicHoliday_IgnoresTimeOfDay()
         {
             Assert.True(PolishHolidays.IsPublicHoliday(new DateTime(2023, 11, 11, 23, 59, 59)));

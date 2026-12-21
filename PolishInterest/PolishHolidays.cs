@@ -21,6 +21,9 @@ namespace PolishInterest
         // Pierwszy rok, w którym 24 grudnia (Wigilia) jest dniem ustawowo wolnym od pracy.
         private const int ChristmasEveFirstYear = 2025;
 
+        // Jednorazowy dzień wolny od pracy w setną rocznicę odzyskania niepodległości (ustawa z 7 listopada 2018 r.).
+        private static readonly DateTime IndependenceCentenaryHoliday = new DateTime(2018, 11, 12);
+
         // Od tego dnia sobota też przesuwa termin płatności.
         private static readonly DateTime SaturdayRuleStartDate = new DateTime(2017, 1, 1);
 
@@ -46,14 +49,14 @@ namespace PolishInterest
         }
 
         /// <summary>
-        /// Czy dzień jest świętem ustawowo wolnym od pracy (stałym lub ruchomym). Niedziele i soboty zwykłe nie są tu liczone;
+        /// Czy dzień jest świętem ustawowo wolnym od pracy (stałym, ruchomym albo jednorazowym). Niedziele i soboty zwykłe nie są tu liczone;
         /// do tego służy <see cref="IsNonBusinessDay"/>. Godziny w dacie są ignorowane.
         /// </summary>
         public static bool IsPublicHoliday(DateTime date)
         {
             DateTime day = date.Date;
 
-            if (IsFixedHoliday(day))
+            if (IsFixedHoliday(day) || day == IndependenceCentenaryHoliday)
                 return true;
 
             // Święta ruchome liczone od Wielkanocy: niedziela i poniedziałek wielkanocny, Zielone Świątki, Boże Ciało.

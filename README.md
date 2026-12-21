@@ -193,6 +193,7 @@ Za dzień wolny uznajemy (kalendarz liczony w kodzie, bez internetu i bez zależ
 
 - niedziele oraz soboty od 1 stycznia 2017 r. (w 2016 r. sobota jeszcze terminu nie przesuwała),
 - święta stałe: 1.01, 6.01 (od 2011 r.), 1.05, 3.05, 15.08, 1.11, 11.11, 24.12 (od 2025 r.), 25.12, 26.12,
+- jednorazowo 12.11.2018 (setna rocznica odzyskania niepodległości),
 - święta ruchome: niedziela i poniedziałek wielkanocny, Zielone Świątki (niedziela), Boże Ciało.
 
 Gdy dni wolne następują po sobie, termin przesuwa się za cały ciąg, np. termin 24.12.2025 daje poniedziałek 29.12.2025.
