@@ -16,6 +16,8 @@ namespace PolishInterest
         /// Kwota odsetek zaokrąglona do groszy (dla odsetek podatkowych do pełnych złotych); <c>0</c>, gdy wpłata jest w terminie.
         /// </returns>
         /// <exception cref="System.ArgumentNullException"><paramref name="input"/> ma wartość <c>null</c>.</exception>
+        /// <exception cref="System.ArgumentException">Nie podano dnia wpłaty.</exception>
+        /// <exception cref="System.ArgumentOutOfRangeException">Nieznany rodzaj odsetek.</exception>
         /// <exception cref="BusinessException">Dane lub okres nie pozwalają policzyć odsetek (np. brak stopy dla któregoś dnia).</exception>
         /// <exception cref="System.OperationCanceledException">Liczenie zostało anulowane.</exception>
         Task<decimal> CalculateInterestAsync(InterestCalculationInput input, CancellationToken cancellationToken = default);

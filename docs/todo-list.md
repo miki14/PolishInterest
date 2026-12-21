@@ -14,11 +14,11 @@ Uwaga: Nie umieszczać w kodzie odwołań do punktów z tego pliku, ponieważ za
 - [ ] **3. Automatyczny publish na NuGet po pushu do main** Zrobione, przetestować
 - [ ] **4. Poprawić pokrycie testami, bo jest kilka luk**
 - [ ] **6. Stopa z przyszłą datą w archiwum NBP wywala automat aktualizacji stóp**: skrypt ustawia `VerifiedUpTo` na dziś, a test `VerifiedUpTo_IsNotBeforeLastRate` wymaga, żeby ta data nie była wcześniejsza niż ostatnia zaszyta stopa, więc testy nie przejdą i nic się nie opublikuje. Poprawić test (stopa ogłoszona z datą w przyszłości nie powinna przeszkadzać).
-- [ ] **7. Zły wynik w przykładzie w README**: dla 1000 zł, termin 10.01.2024, wpłata 9.02.2024 jest „np. 4,60”, a powinno być 9,22 (11,25%, 30 dni z 366).
-- [x] **9. Zaszyte stopy da się zmodyfikować z zewnątrz**: `EmbeddedRateProvider` zwraca współdzieloną `List<>`, którą można zrzutować i zmienić dane dla całego procesu. Zwracać listę tylko do odczytu (`AsReadOnly()` w `RateHistory`).
+- [x] **7. Zły wynik w przykładzie w README**: dla 1000 zł, termin 10.01.2024, wpłata 9.02.2024 jest „np. 4,60”, a powinno być 9,22 (11,25%, 30 dni z 366).
 - [ ] **10. README nie opisuje wszystkich wyjątków przy stopach z sieci**: brakuje `HttpRequestException`, `TaskCanceledException` (timeout), `FormatException` i `XmlException`.
-- [ ] **11. Niewypełnione `DateEnd` daje po cichu `0`** zamiast błędu.
-- [ ] **12. Nieznany `InterestType` przy wpłacie w terminie daje `0`** zamiast błędu.
+- [x] **11. Niewypełnione `DateEnd` daje po cichu `0`** zamiast błędu.
+- [x] **12. Nieznany `InterestType` przy wpłacie w terminie daje `0`** zamiast błędu.
+- [ ] **13. Rozwiązać wszsytkie warningi i messages**
 
 ## Plany (do akceptacji przed wdrożeniem)
 

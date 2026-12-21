@@ -59,6 +59,13 @@ namespace PolishInterest
             if (input == null)
                 throw new ArgumentNullException(nameof(input));
 
+            // Sprawdzamy przed skrótem dla wpłaty w terminie, żeby błędne dane nie dawały po cichu zera.
+            if (input.DateEnd == default)
+                throw new ArgumentException("Nie podano dnia wpłaty (DateEnd).", nameof(input));
+
+            if (!Enum.IsDefined(typeof(InterestType), input.InterestType))
+                throw new ArgumentOutOfRangeException(nameof(input), input.InterestType, "Nieznany rodzaj odsetek.");
+
             cancellationToken.ThrowIfCancellationRequested();
 
             bool isTaxInterest = IsTaxInterest(input.InterestType);

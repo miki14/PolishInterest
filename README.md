@@ -45,7 +45,7 @@ var statutory = new InterestCalculationInput
     InterestType = InterestType.StatutoryDelay // można pominąć, to wartość domyślna
 };
 
-decimal interest = await calculator.CalculateInterestAsync(statutory); // np. 4,60
+decimal interest = await calculator.CalculateInterestAsync(statutory); // np. 9,22
 ```
 
 Pozostałe odsetki z Kodeksu cywilnego to `StatutoryCapital`, `MaximumCapital` i `MaximumDelay`.
@@ -116,6 +116,7 @@ var calculator = new LocalInterestCalculator(new LocalInterestCalculatorOptions
 - `InvalidOperationException` - dane o stopach są niewiarygodne (stopa poza zakresem 0-25%, zmiana o więcej niż 3 p.p. między kolejnymi wpisami, powtórzona data, pusta historia; stopa lombardowa poza zakresem 0-30% albo zmiana o więcej niż 4 p.p.).
 - `BusinessException` dla odsetek podatkowych także wtedy, gdy w stopach brakuje stopy lombardowej na któryś dzień okresu.
 - Przy `UseOnlineRates = true` awaria NBP kończy się wyjątkiem; biblioteka nie wraca po cichu do stóp zaszytych, a następne liczenie próbuje pobrać stopy ponownie.
+- `ArgumentException` przy liczeniu - nie podano `DateEnd`; `ArgumentOutOfRangeException` - nieznany `InterestType` (także gdy wpłata jest w terminie).
 - `ArgumentNullException` / `ArgumentOutOfRangeException` przy tworzeniu kalkulatora - brak opcji albo ujemny `OnlineCacheDuration`.
 
 ## Rodzaje odsetek

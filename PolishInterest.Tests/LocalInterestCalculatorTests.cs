@@ -100,6 +100,30 @@ namespace PolishInterest.Tests
             Assert.Equal(0, provider.CallCount);
         }
 
+        [Fact]
+        public async Task CalculateInterestAsync_MissingDateEnd_Throws()
+        {
+            var calculator = new LocalInterestCalculator();
+            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 11) };
+
+            await Assert.ThrowsAsync<ArgumentException>(() => calculator.CalculateInterestAsync(input));
+        }
+
+        [Fact]
+        public async Task CalculateInterestAsync_UnknownInterestType_ThrowsAlsoForPaymentOnTime()
+        {
+            var calculator = new LocalInterestCalculator();
+            var input = new InterestCalculationInput
+            {
+                Amount = 1000m,
+                DateStart = new DateTime(2021, 2, 9),
+                DateEnd = new DateTime(2021, 2, 9),
+                InterestType = (InterestType)99
+            };
+
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => calculator.CalculateInterestAsync(input));
+        }
+
         // Wybór źródła stóp ustawia się raz, przy tworzeniu kalkulatora (LocalInterestCalculatorOptions).
 
         [Fact]
