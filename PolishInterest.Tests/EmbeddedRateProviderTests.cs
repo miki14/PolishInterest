@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -121,6 +122,15 @@ namespace PolishInterest.Tests
             var result = StatutoryInterestMath.Calculate(1000m, new DateTime(2015, 12, 31), new DateTime(2016, 1, 30), rates);
 
             Assert.Equal(5.74m, result);
+        }
+
+        [Fact]
+        public async Task GetRatesAsync_CanceledToken_ThrowsOperationCanceled()
+        {
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new EmbeddedRateProvider().GetRatesAsync(cancellation.Token));
         }
     }
 }

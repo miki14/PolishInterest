@@ -73,8 +73,8 @@ namespace PolishInterest
             using var stringReader = new StringReader(xml.TrimStart('\uFEFF'));
             using var reader = XmlReader.Create(stringReader, settings);
 
-            XElement root = XDocument.Load(reader).Root
-                ?? throw new FormatException("Plik NBP nie ma elementu głównego.");
+            // Dokument bez elementu głównego XDocument.Load odrzuca już wyjątkiem XmlException, więc Root nigdy nie jest null.
+            XElement root = XDocument.Load(reader).Root!;
 
             if (root.Name.LocalName != expectedRootName)
                 throw new FormatException($"Nieoczekiwany element główny pliku NBP: {root.Name.LocalName} (oczekiwano {expectedRootName}).");

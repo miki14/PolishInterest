@@ -162,6 +162,13 @@ namespace PolishInterest.Tests
         }
 
         [Fact]
+        public void NullRates_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(
+                () => StatutoryInterestMath.Calculate(1000m, new DateTime(2021, 1, 10), new DateTime(2021, 2, 9), null!));
+        }
+
+        [Fact]
         public void FirstRateStartsAfterFirstInterestDay_Throws()
         {
             var rates = Rates(Rate(2021, 1, 20, 0.1m));

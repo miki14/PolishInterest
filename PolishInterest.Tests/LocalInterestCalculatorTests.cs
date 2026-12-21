@@ -36,6 +36,14 @@ namespace PolishInterest.Tests
             }
         }
 
+        [Fact]
+        public async Task CalculateInterestAsync_NullInput_Throws()
+        {
+            var calculator = new LocalInterestCalculator(FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 0.1m)));
+
+            await Assert.ThrowsAsync<ArgumentNullException>(() => calculator.CalculateInterestAsync(null!));
+        }
+
         // Termin 10.01.2021 to niedziela. Testy poniżej, które sprawdzają samą arytmetykę i wybór źródła stóp, liczą bez przesunięcia
         // terminu (ShiftDeadlineForHolidays = false), żeby kwoty zostały takie same jak przy liczeniu od terminu podanego dosłownie.
 

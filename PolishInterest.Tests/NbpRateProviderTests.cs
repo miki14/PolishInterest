@@ -333,5 +333,34 @@ namespace PolishInterest.Tests
         {
             Assert.Throws<ArgumentNullException>(() => new NbpRateProvider(null!));
         }
+
+        [Fact]
+        public void PublicConstructors_DoNotFetchAnythingUntilFirstCall()
+        {
+            // Konstruktory publiczne tworzą źródło NBP, ale nic nie pobierają (test nie wymaga internetu).
+            Assert.NotNull(new NbpRateProvider());
+            Assert.NotNull(new NbpRateProvider(TimeSpan.FromMinutes(5)));
+            Assert.NotNull(new NbpRateProvider(TimeSpan.Zero));
+        }
+
+        [Fact]
+        public void PublicConstructor_NegativeCacheDuration_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new NbpRateProvider(TimeSpan.FromSeconds(-1)));
+        }
+
+        [Fact]
+        public async Task GetRatesAsync_CancelableTokenThatIsNotCanceled_ReturnsRates()
+        {
+            var source = new PendingSource();
+            var provider = new NbpRateProvider(source, TimeSpan.FromHours(1));
+            using var cancellation = new CancellationTokenSource();
+
+            var pending = provider.GetRatesAsync(cancellation.Token);
+            source.Result.SetResult(new[] { Entry(2025, 12, 4, 4.0m) });
+
+            Assert.Single(await pending);
+            Assert.Equal(1, source.CallCount);
+        }
     }
 }
