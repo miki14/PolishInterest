@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace PolishInterest
@@ -28,8 +29,11 @@ namespace PolishInterest
             new Lazy<IReadOnlyList<InterestRatePeriod>>(Load);
 
         /// <inheritdoc/>
-        public Task<IReadOnlyList<InterestRatePeriod>> GetRatesAsync()
+        public Task<IReadOnlyList<InterestRatePeriod>> GetRatesAsync(CancellationToken cancellationToken = default)
         {
+            if (cancellationToken.IsCancellationRequested)
+                return Task.FromCanceled<IReadOnlyList<InterestRatePeriod>>(cancellationToken);
+
             try
             {
                 return Task.FromResult(Rates.Value);

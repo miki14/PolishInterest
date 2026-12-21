@@ -4,6 +4,8 @@
     <!-- Biblioteka jest tylko w wersji netstandard2.0, więc testujemy ją na jednym, nowym środowisku uruchomieniowym -->
     <TargetFramework>net11.0</TargetFramework>
     <IsPackable>false</IsPackable>
+    <!-- Testy działają w pamięci i są krótkie, więc nie wymagamy przekazywania tokenu anulowania z TestContext w każdym wywołaniu. -->
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

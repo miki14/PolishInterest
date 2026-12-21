@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace PolishInterest
@@ -15,6 +16,7 @@ namespace PolishInterest
         /// Implementacja może przechowywać wynik w pamięci, ale musi pilnować, żeby nie był przestarzały
         /// (np. <see cref="NbpRateProvider"/> odświeża go po upływie czasu pamięci podręcznej).
         /// </summary>
-        Task<IReadOnlyList<InterestRatePeriod>> GetRatesAsync();
+        /// <param name="cancellationToken">Pozwala przerwać czekanie na stopy.</param>
+        Task<IReadOnlyList<InterestRatePeriod>> GetRatesAsync(CancellationToken cancellationToken = default);
     }
 }

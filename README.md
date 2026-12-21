@@ -108,6 +108,8 @@ var calculator = new LocalInterestCalculator(new LocalInterestCalculatorOptions
 
 `IInterestCalculator` można wstrzykiwać (DI) i podmieniać w testach logiki, która korzysta z odsetek.
 
+`CalculateInterestAsync` i `GetRatesAsync` przyjmują opcjonalny `CancellationToken`. Przy stopach z NBP i włączonej pamięci podręcznej anulowanie kończy czekanie tego jednego wywołującego (`OperationCanceledException`), a wspólne pobranie trwa dalej dla pozostałych; przy `OnlineCacheDuration = TimeSpan.Zero` przerywa samo pobieranie.
+
 ### Błędy
 
 - `BusinessException` - okres zaczyna się przed 1 stycznia 2016 r. albo w dostarczonych danych brakuje stopy na któryś dzień okresu.
@@ -215,7 +217,7 @@ Pobrane stopy są trzymane w pamięci przez `OnlineCacheDuration` (domyślnie go
 
 ### Automatyczna aktualizacja zaszytych stóp
 
-Zadanie w GitHub Actions codziennie porównuje archiwum NBP z zaszytym w bibliotece. Gdy NBP zmieni stopę, archiwum jest podmieniane, a nowa wersja poprawkowa paczki trafia na NuGet. Raz w miesiącu wychodzi też wersja z samym podbitym `EmbeddedRateProvider.VerifiedUpTo`, żeby ta data nie starzała się między zmianami stóp. Dzięki temu wystarczy aktualizować pakiet: można użyć wersji pływającej w `PackageReference` (np. `Version="1.0.*"`) albo włączyć Dependabota dla NuGet.
+Zadanie w GitHub Actions codziennie porównuje archiwum NBP z zaszytym w bibliotece. Gdy NBP zmieni stopę, archiwum jest podmieniane, a nowa wersja poprawkowa paczki trafia na NuGet. Raz w miesiącu wychodzi też wersja z samym podbitym `EmbeddedRateProvider.VerifiedUpTo`, żeby ta data nie starzała się między zmianami stóp. Dzięki temu wystarczy aktualizować pakiet: można użyć wersji pływającej w `PackageReference` (np. `Version="1.*"`) albo włączyć Dependabota dla NuGet.
 
 ## Struktura biblioteki
 

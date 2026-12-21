@@ -257,6 +257,71 @@ namespace PolishInterest.Tests
             Assert.Contains("2020-02-01", exception.Message);
         }
 
+        // Źródło, które odpowiada dopiero, gdy test ustawi wynik - pozwala utrzymać pobranie "w toku".
+        private sealed class PendingSource : IReferenceRateSource
+        {
+            public TaskCompletionSource<IReadOnlyList<ReferenceRateEntry>> Result { get; }
+                = new TaskCompletionSource<IReadOnlyList<ReferenceRateEntry>>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            public int CallCount;
+
+            public string Name => "Test";
+
+            public Task<IReadOnlyList<ReferenceRateEntry>> GetRatesAsync(CancellationToken cancellationToken = default)
+            {
+                Interlocked.Increment(ref CallCount);
+                return Result.Task;
+            }
+        }
+
+        [Fact]
+        public async Task GetRatesAsync_ConcurrentCalls_ShareOneFetch()
+        {
+            var source = new PendingSource();
+            var provider = new NbpRateProvider(source, TimeSpan.FromHours(1));
+
+            var first = provider.GetRatesAsync();
+            var second = provider.GetRatesAsync();
+            source.Result.SetResult(new[] { Entry(2025, 12, 4, 4.0m) });
+
+            Assert.Same(await first, await second);
+            Assert.Equal(1, source.CallCount);
+        }
+
+        [Fact]
+        public async Task GetRatesAsync_ConcurrentCalls_ShareFailure()
+        {
+            var source = new PendingSource();
+            var provider = new NbpRateProvider(source, TimeSpan.FromHours(1));
+
+            var first = provider.GetRatesAsync();
+            var second = provider.GetRatesAsync();
+            source.Result.SetException(new InvalidOperationException("NBP niedostępne"));
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => first);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => second);
+            Assert.Equal(1, source.CallCount);
+        }
+
+        [Fact]
+        public async Task GetRatesAsync_CanceledCaller_DoesNotCancelSharedFetch()
+        {
+            var source = new PendingSource();
+            var provider = new NbpRateProvider(source, TimeSpan.FromHours(1));
+            using var cancellation = new CancellationTokenSource();
+
+            var canceled = provider.GetRatesAsync(cancellation.Token);
+            var other = provider.GetRatesAsync();
+            cancellation.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => canceled);
+
+            source.Result.SetResult(new[] { Entry(2025, 12, 4, 4.0m) });
+
+            Assert.Single(await other);
+            Assert.Equal(1, source.CallCount);
+        }
+
         [Fact]
         public void Constructor_NegativeCacheDuration_Throws()
         {

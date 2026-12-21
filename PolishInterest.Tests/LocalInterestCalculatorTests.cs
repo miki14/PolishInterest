@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -19,15 +20,18 @@ namespace PolishInterest.Tests
 
             public int CallCount { get; private set; }
 
+            public CancellationToken LastToken { get; private set; }
+
             public static FakeRateProvider With(params InterestRatePeriod[] rates)
                 => new FakeRateProvider(() => Task.FromResult<IReadOnlyList<InterestRatePeriod>>(rates));
 
             public static FakeRateProvider Failing(Exception exception)
                 => new FakeRateProvider(() => Task.FromException<IReadOnlyList<InterestRatePeriod>>(exception));
 
-            public Task<IReadOnlyList<InterestRatePeriod>> GetRatesAsync()
+            public Task<IReadOnlyList<InterestRatePeriod>> GetRatesAsync(CancellationToken cancellationToken = default)
             {
                 CallCount++;
+                LastToken = cancellationToken;
                 return _getRates();
             }
         }
@@ -69,6 +73,31 @@ namespace PolishInterest.Tests
             var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 10), DateEnd = new DateTime(2021, 2, 9), ShiftDeadlineForHolidays = false };
 
             await Assert.ThrowsAsync<BusinessException>(() => calculator.CalculateInterestAsync(input));
+        }
+
+        [Fact]
+        public async Task CalculateInterestAsync_PassesCancellationTokenToProvider()
+        {
+            var provider = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 0.1m));
+            var calculator = new LocalInterestCalculator(provider);
+            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 11), DateEnd = new DateTime(2021, 2, 9) };
+            using var cancellation = new CancellationTokenSource();
+
+            await calculator.CalculateInterestAsync(input, cancellation.Token);
+
+            Assert.Equal(cancellation.Token, provider.LastToken);
+        }
+
+        [Fact]
+        public async Task CalculateInterestAsync_CanceledToken_ThrowsWithoutReadingRates()
+        {
+            var provider = FakeRateProvider.With(new InterestRatePeriod(new DateTime(2021, 1, 1), 0.1m));
+            var calculator = new LocalInterestCalculator(provider);
+            var input = new InterestCalculationInput { Amount = 1000m, DateStart = new DateTime(2021, 1, 11), DateEnd = new DateTime(2021, 2, 9) };
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => calculator.CalculateInterestAsync(input, new CancellationToken(canceled: true)));
+            Assert.Equal(0, provider.CallCount);
         }
 
         // Wybór źródła stóp ustawia się raz, przy tworzeniu kalkulatora (LocalInterestCalculatorOptions).

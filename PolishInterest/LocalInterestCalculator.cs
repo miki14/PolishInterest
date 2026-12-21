@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace PolishInterest
@@ -53,10 +54,12 @@ namespace PolishInterest
         }
 
         /// <inheritdoc/>
-        public async Task<decimal> CalculateInterestAsync(InterestCalculationInput input)
+        public async Task<decimal> CalculateInterestAsync(InterestCalculationInput input, CancellationToken cancellationToken = default)
         {
             if (input == null)
                 throw new ArgumentNullException(nameof(input));
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             bool isTaxInterest = IsTaxInterest(input.InterestType);
 
@@ -70,7 +73,7 @@ namespace PolishInterest
             if (deadline >= input.DateEnd.Date)
                 return 0;
 
-            IReadOnlyList<InterestRatePeriod> rates = await _rates.GetRatesAsync().ConfigureAwait(false);
+            IReadOnlyList<InterestRatePeriod> rates = await _rates.GetRatesAsync(cancellationToken).ConfigureAwait(false);
 
             if (isTaxInterest)
                 return TaxInterestMath.Calculate(input.Amount, deadline, input.DateEnd, rates, input.InterestType);
