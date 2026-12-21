@@ -50,7 +50,7 @@ jobs:
         run: dotnet build PolishInterest.slnx --configuration Release --no-restore
 
       - name: Run tests
-        run: dotnet test PolishInterest.slnx --configuration Release --no-build
+        run: dotnet test --solution PolishInterest.slnx --configuration Release --no-build
 
 
   # ============================================================
