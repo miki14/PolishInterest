@@ -55,7 +55,7 @@ jobs:
 
       - name: Run tests
         if: steps.update.outputs.changed == 'true'
-        run: dotnet test PolishInterest.slnx --configuration Release --no-build
+        run: dotnet test --solution PolishInterest.slnx --configuration Release --no-build
 
       - name: Commit and push
         if: steps.update.outputs.changed == 'true'

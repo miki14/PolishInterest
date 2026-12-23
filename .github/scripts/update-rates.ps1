@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Sprawdza stopy NBP i aktualizuje stopy zaszyte w bibliotece.
 
@@ -259,7 +259,8 @@ try {
     $hasBom = $providerBytes.Length -ge 3 -and $providerBytes[0] -eq 0xEF -and $providerBytes[1] -eq 0xBB -and $providerBytes[2] -eq 0xBF
     $providerText = [IO.File]::ReadAllText($providerPath)
 
-    $verifiedRegex = [regex]'(VerifiedUpTo\s*=\s*new DateTime\()(\d{4}),\s*(\d{1,2}),\s*(\d{1,2})(\))'
+    # Pasuje zarówno do "new DateTime(r, m, d)", jak i do skróconego "new(r, m, d)".
+    $verifiedRegex = [regex]'(VerifiedUpTo\s*=\s*new(?:\s+DateTime)?\s*\()(\d{4}),\s*(\d{1,2}),\s*(\d{1,2})(\))'
     $verifiedMatch = $verifiedRegex.Match($providerText)
 
     if (-not $verifiedMatch.Success) {
